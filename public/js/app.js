@@ -38,7 +38,9 @@ const Engine = (() => {
   });
   /* las imágenes se pasan al worker como ImageBitmap */
   const bmps = new WeakMap();
-  async function prep(m, v) { const o = { ...v }; for (const p of m.params) if (p.type === 'img' && v[p.k]) { if (!bmps.has(v[p.k])) bmps.set(v[p.k], createImageBitmap(v[p.k])); o[p.k] = await bmps.get(v[p.k]); } return o; }
+  const bmp = im => { if (!bmps.has(im)) bmps.set(im, createImageBitmap(im)); return bmps.get(im); };
+  async function prep(m, v) { const o = { ...v }; for (const p of m.params) { if (p.type === 'img' && v[p.k]) o[p.k] = await bmp(v[p.k]);
+    if (p.type === 'lienzo') o[p.k] = await Promise.all((v[p.k] || []).map(async l => l.img ? { ...l, img: await bmp(l.img) } : { ...l })); } return o; }
   async function run(op, m, v, extra) {
     if (await mode === 'worker') {
       let data = null; try { data = { id: m && m.id, values: m && await prep(m, v), ...extra }; } catch (e) { console.warn('Imagen no transferible al worker; se calcula en la página.', e); }
@@ -144,15 +146,16 @@ function renderCats() {
 }
 
 /* ---------- parámetros ---------- */
-function defaults(m) { const v = {}; for (const p of m.params) v[p.k] = p.type === 'img' ? demo(p.demo) : p.def; return v; }
+function defaults(m) { const v = {}; for (const p of m.params) v[p.k] = p.type === 'img' ? demo(p.demo) : p.type === 'lienzo' ? p.nuevo(demo) : p.def; return v; }
 function vals(m) { if (!state.values[m.id]) state.values[m.id] = defaults(m); return state.values[m.id]; }
 function numVal(p, v) { return p.type === 'num' ? +v : p.type === 'sel' && typeof p.def === 'number' ? +v : v; }
 const EMOJIS = ['❤️', '⭐', '🌸', '🐾', '🐶', '🐱', '🦜', '🐰', '🦄', '🦋', '🌈', '☀️', '🌙', '🍀', '🎄', '🎅', '⛄', '🎁', '🎂', '👑', '⚽', '🏀', '🎵', '💎'];
 function buildForm(m) {
-  const f = $('#params'); f.innerHTML = ''; const v = vals(m);
+  const f = $('#params'); f.innerHTML = ''; lienzos.clear(); const v = vals(m);
   for (const p of m.params) {
     const box = el('div', { class: 'f' + (p.type === 'chk' ? ' chk' : ''), 'data-k': p.k });
-    const set = (x) => { v[p.k] = numVal(p, x); refreshVisibility(m); schedule(); };
+    /* alCambiar: el parámetro puede cambiar otros (p. ej. un ajuste rellena tres campos); devuelve sus claves para actualizar los controles */
+    const set = (x) => { v[p.k] = numVal(p, x); if (p.alCambiar) for (const k of p.alCambiar(v) || []) syncField(m, k); refreshVisibility(m); refreshLienzos(); schedule(); };
     if (p.type === 'text') { const i = el('input', { type: 'text', value: v[p.k] ?? '' }); i.addEventListener('input', () => set(i.value)); if (/^detras/.test(p.k)) i.addEventListener('focus', () => fit('atras')); box.append(el('label', {}, p.label), i);
       /* campos de icono/emoji: botonera con emojis para elegir sin teclado (en el campo de icono sustituye; en un texto se inserta donde está el cursor) */
       if (/icono|emoji/i.test(p.label + ' ' + p.k)) { const solo = p.k === 'icono', lista = p.k === 'iconos'; const bar = el('div', { class: 'emojis' });
@@ -170,6 +173,7 @@ function buildForm(m) {
       r.addEventListener('input', () => { n.value = r.value; set(r.value); }); n.addEventListener('change', () => { const x = Math.min(p.max, Math.max(p.min, +n.value || p.def)); n.value = x; r.value = x; set(x); });
       box.append(el('label', {}, p.label, el('em', {}, p.unit ?? 'mm')), el('div', { class: 'row' }, r, n));
     }
+    else if (p.type === 'lienzo') box.append(lienzoEditor(m, p, v));
     else if (p.type === 'img') {
       const cv = el('canvas', { width: 108, height: 108 }); const draw = () => { const c = cv.getContext('2d'); c.clearRect(0, 0, 108, 108); const im = v[p.k]; const s = Math.min(108 / im.width, 108 / im.height); c.drawImage(im, (108 - im.width * s) / 2, (108 - im.height * s) / 2, im.width * s, im.height * s); }; draw();
       const inp = el('input', { type: 'file', accept: 'image/*' });
@@ -181,7 +185,77 @@ function buildForm(m) {
   }
   refreshVisibility(m);
 }
+function syncField(m, k) { const p = m.params.find(q => q.k === k), b = $('#params').querySelector(`[data-k="${k}"]`); if (!p || !b) return; const x = vals(m)[k];
+  b.querySelectorAll('select, input[type=range], input[type=number], input[type=text]').forEach(i => { i.value = String(x); }); }
+const lienzos = new Set(); function refreshLienzos() { for (const f of lienzos) f(); }
 function refreshVisibility(m) { const v = vals(m); for (const p of m.params) { if (!p.show) continue; const b = $('#params').querySelector(`[data-k="${p.k}"]`); if (b) b.classList.toggle('hidden', !p.show(v)); } }
+
+/* ---------- editor del lienzo (lámpara de litofanía): capas de imagen y texto por parte ----------
+   Arrastrar mueve la capa, la rueda la amplía, y los controles de abajo giran, ordenan y borran.
+   Las posiciones van en mm desde el centro de la parte, así no cambian al tocar el alto o el ancho. */
+function lienzoEditor(m, p, v) {
+  const L = CAT.LITO; let seg = 0, sel = 0, cajas = [], drag = null;
+  const capas = () => v[p.k] || (v[p.k] = []);
+  const segBar = el('div', { class: 'chips lz-segs' }), cv = el('canvas', { class: 'lz-cv' }), ctl = el('div', { class: 'lz-ctl' });
+  const hint = el('small', { class: 'pista' }, 'Arrastra para colocar y usa la rueda (o «Escala») para acercar. Lo oscuro sale más grueso y se ve más oscuro con la luz.');
+  const inpImg = el('input', { type: 'file', accept: 'image/*' }), inpCambia = el('input', { type: 'file', accept: 'image/*' });
+  const leeImg = (inp, fn) => inp.addEventListener('change', () => { const file = inp.files[0]; if (!file) return; const im = new Image(); im.onload = () => { fn(im); inp.value = ''; }; im.onerror = () => showErr('No se ha podido leer esa imagen.'); im.src = URL.createObjectURL(file); });
+  const dims = () => L.segs(v);
+  const changed = () => { draw(); schedule(); };
+  /* una capa «auto» (cubre la parte) pasa a tener posición propia al tocarla */
+  const fija = l => { if (l.t === 'img' && l.auto) { const d = dims(), iw = l.img.width || 1, ih = l.img.height || 1; l.w = Math.max(d.w / iw, d.h / ih) * iw; l.cx = 0; l.cy = 0; l.rot = l.rot || 0; l.auto = false; } return l; };
+  const cubre = (l, d) => Math.max(d.w / (l.img.width || 1), d.h / (l.img.height || 1)) * (l.img.width || 1);
+  function draw() {
+    const d = dims(); if (seg >= d.n) seg = 0;
+    const W = Math.min(cv.parentNode ? cv.parentNode.clientWidth || 300 : 300, 340), H = Math.min(W * d.h / d.w, 420), Wc = H * d.w / d.h;
+    const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(Wc * dpr); cv.height = Math.round(H * dpr); cv.style.width = Wc + 'px'; cv.style.height = H + 'px';
+    const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+    cajas = L.pinta(x, capas(), seg, 0, 0, cv.width, cv.height, d.w, d.h, 1200);
+    const k = cv.width / d.w, l = capas()[sel];
+    if (l && (l.seg || 0) === seg) { const c = cajas.find(c => c.i === sel); if (c) { const lx = l.auto ? 0 : +l.cx || 0, ly = l.auto ? 0 : +l.cy || 0;
+      x.save(); x.translate((d.w / 2 + lx) * k, (d.h / 2 + ly) * k); x.rotate((+l.rot || 0) * Math.PI / 180); x.strokeStyle = '#1f7a6d'; x.lineWidth = 2 * dpr; x.setLineDash([6 * dpr, 4 * dpr]); x.strokeRect(-c.w / 2 * k, -c.h / 2 * k, c.w * k, c.h * k); x.restore(); } }
+    segBar.innerHTML = ''; if (d.n > 1) for (let i = 0; i < d.n; i++) { const b = el('button', { type: 'button', class: 'chip' + (i === seg ? ' on' : '') }, d.nombre + ' ' + (i + 1)); b.addEventListener('click', () => { seg = i; const j = capas().findIndex(c => (c.seg || 0) === i); sel = j; draw(); }); segBar.append(b); }
+    controles();
+  }
+  function controles() {
+    ctl.innerHTML = ''; const l = capas()[sel]; const d = dims();
+    const add = el('div', { class: 'btnrow lz-add' }, el('label', { class: 'chip' }, '+ Imagen', inpImg), (() => { const b = el('button', { type: 'button', class: 'chip' }, '+ Texto'); b.addEventListener('click', () => { capas().push({ t: 'txt', seg, texto: 'Texto', fuente: 'fredoka', tam: Math.round(d.h / 10), cx: 0, cy: Math.round(d.h * 0.3), rot: 0 }); sel = capas().length - 1; changed(); }); return b; })());
+    ctl.append(add);
+    if (!l || (l.seg || 0) !== seg) { ctl.append(el('small', { class: 'pista' }, capas().some(c => (c.seg || 0) === seg) ? 'Toca una capa en el dibujo para editarla.' : 'Esta parte está vacía: sale lisa y deja pasar la luz.')); return; }
+    const fila = (label, input) => el('div', { class: 'lz-row' }, el('span', {}, label), input);
+    const rango = (min, max, step, val, fn) => { const r = el('input', { type: 'range', min, max, step, value: val }); r.addEventListener('input', () => { fn(+r.value); draw(); }); r.addEventListener('change', () => schedule()); return r; };
+    if (l.t === 'txt') {
+      const t = el('input', { type: 'text', value: l.texto || '' }); t.addEventListener('input', () => { l.texto = t.value; changed(); });
+      const f = el('select', {}); for (const fo of K.FONTS) { const o = el('option', { value: fo.id }, fo.name); o.style.fontFamily = `"${fo.fam}"`; f.append(o); } f.value = l.fuente || 'fredoka';
+      f.addEventListener('change', () => { l.fuente = f.value; const fo = K.font(f.value); (document.fonts ? document.fonts.load(`${fo.w} 20px "${fo.fam}"`) : Promise.resolve()).then(changed, changed); });
+      ctl.append(fila('Texto', t), fila('Fuente', f), fila('Tamaño', rango(3, Math.round(d.h / 2), 0.5, l.tam || 10, x => { l.tam = x; })));
+    } else {
+      const cam = el('label', { class: 'chip' }, 'Cambiar imagen', inpCambia);
+      ctl.append(el('div', { class: 'btnrow' }, cam), fila('Escala', rango(0.1, 4, 0.01, l.auto ? 1 : (+l.w || 1) / cubre(l, d), x => { fija(l); l.w = x * cubre(l, d); })));
+    }
+    ctl.append(fila('Giro', rango(-180, 180, 1, +l.rot || 0, x => { fija(l); l.rot = x; })));
+    const bt = (txt, fn, title) => { const b = el('button', { type: 'button', class: 'ghost', title: title || txt }, txt); b.addEventListener('click', () => { fn(); changed(); }); return b; };
+    ctl.append(el('div', { class: 'btnrow lz-acc' },
+      bt('Restablecer posición', () => { if (l.t === 'img') { l.auto = true; delete l.w; l.cx = 0; l.cy = 0; l.rot = 0; } else { l.cx = 0; l.cy = 0; l.rot = 0; } }),
+      bt('↑', () => { const a = capas(); if (sel < a.length - 1) { [a[sel], a[sel + 1]] = [a[sel + 1], a[sel]]; sel++; } }, 'Poner delante'),
+      bt('↓', () => { const a = capas(); if (sel > 0) { [a[sel], a[sel - 1]] = [a[sel - 1], a[sel]]; sel--; } }, 'Poner detrás'),
+      bt('Borrar', () => { capas().splice(sel, 1); sel = capas().findIndex(c => (c.seg || 0) === seg); })));
+  }
+  leeImg(inpImg, im => { const d = dims(); const w = Math.min(d.w / im.width, d.h / im.height) * im.width * 0.8; capas().push({ t: 'img', seg, img: im, auto: false, w, cx: 0, cy: 0, rot: 0 }); sel = capas().length - 1; changed(); });
+  leeImg(inpCambia, im => { const l = capas()[sel]; if (l && l.t === 'img') { l.img = im; changed(); } });
+  /* tocar: elige la capa de arriba que está bajo el dedo y la arrastra */
+  const mm = e => { const r = cv.getBoundingClientRect(), d = dims(); return [(e.clientX - r.left) / r.width * d.w - d.w / 2, (e.clientY - r.top) / r.height * d.h - d.h / 2]; };
+  const dentro = (l, c, [px, py]) => { const lx = l.auto ? 0 : +l.cx || 0, ly = l.auto ? 0 : +l.cy || 0, a = -(+l.rot || 0) * Math.PI / 180, dx = px - lx, dy = py - ly; const u = dx * Math.cos(a) - dy * Math.sin(a), w = dx * Math.sin(a) + dy * Math.cos(a); return Math.abs(u) <= c.w / 2 && Math.abs(w) <= c.h / 2; };
+  cv.addEventListener('pointerdown', e => { const pt = mm(e); const a = capas(); let hit = -1; for (let i = cajas.length - 1; i >= 0; i--) { const c = cajas[i]; if (dentro(a[c.i], c, pt)) { hit = c.i; break; } }
+    if (hit < 0) { if (a[sel] && (a[sel].seg || 0) === seg && cajas.some(c => c.i === sel)) hit = sel; else { sel = -1; draw(); return; } }
+    sel = hit; const l = fija(a[sel]); drag = { id: e.pointerId, p0: pt, c0: [+l.cx || 0, +l.cy || 0] }; cv.setPointerCapture(e.pointerId); draw(); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const pt = mm(e), l = capas()[sel]; l.cx = Math.round((drag.c0[0] + pt[0] - drag.p0[0]) * 10) / 10; l.cy = Math.round((drag.c0[1] + pt[1] - drag.p0[1]) * 10) / 10; draw(); });
+  const fin = () => { if (!drag) return; drag = null; schedule(); }; cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+  let wt = 0; cv.addEventListener('wheel', e => { const l = capas()[sel]; if (!l || (l.seg || 0) !== seg) return; e.preventDefault(); fija(l); const f = Math.exp(-e.deltaY * 0.0012); if (l.t === 'txt') l.tam = Math.max(2, (+l.tam || 10) * f); else l.w = Math.max(2, (+l.w || 10) * f); draw(); controles(); clearTimeout(wt); wt = setTimeout(schedule, 250); }, { passive: false });
+  const box = el('div', { class: 'lz' }, el('label', {}, p.label), segBar, el('div', { class: 'lz-wrap' }, cv), hint, ctl);
+  lienzos.add(draw); requestAnimationFrame(draw); if (document.fonts) document.fonts.ready.then(draw);
+  return box;
+}
 
 /* ---------- generación ---------- */
 let timer = null, running = false, again = false;

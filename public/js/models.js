@@ -396,15 +396,27 @@ function gLitofania(p) {
    Tipos: A cilindro con tapa · B cilindro con foto en la tapa · C cubo de 4 caras · D pantalla cónica con pie.
    Todo sale colocado para imprimir: pantalla y caras de pie, base y tapa con la cara de fuera sobre la cama. */
 const PUCK = { d: 59.5, h: 8.3 };
-const LITO_REL = { estandar: [0.8, 3, 0.5], fino: [0.8, 3, 0.35], extremo: [0.6, 3.6, 0.3] };
-function litoAjustes(p) { const [a, b, c] = LITO_REL[p.relieve] || [p.eMin, p.eMax, p.precision]; return { eMin: Math.min(a, b - 0.2), eMax: b, paso: Math.max(c, 2 / K.QUALITY.res) }; }
-/* imagen → claridad 0..1 en una rejilla de w×h celdas (la imagen cubre la zona, recortando lo que sobra) */
-function litoDibuja(x, im, X, Y, W, H, p) { const iw = im.width || 1, ih = im.height || 1; const s = (p.encaje === 'entera' ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih)) * (+p.escalaImg || 100) / 100;
-  const dw = iw * s, dh = ih * s; x.drawImage(im, X + (W - dw) / 2, Y + (H - dh) / 2, dw, dh); }
-function litoTexto(x, p, X, Y, W, H, pxmm) {
-  const t = String(p.texto || '').trim(); if (!t) return; const f = font(p.fuente); let px = Math.max(4, (p.tamTexto || 12) * pxmm);
-  x.save(); x.font = `${f.w} ${px}px "${f.fam}", sans-serif`; const mw = x.measureText(t).width; if (mw > W * 0.9) { px *= W * 0.9 / mw; x.font = `${f.w} ${px}px "${f.fam}", sans-serif`; }
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.strokeStyle = '#fff'; x.lineWidth = px * 0.18; x.strokeText(t, X + W / 2, Y + H - px * 0.45); x.fillStyle = '#000'; x.fillText(t, X + W / 2, Y + H - px * 0.45); x.restore();
+/* ajustes de relieve: rellenan los tres campos, que luego se pueden cambiar a mano */
+const LITO_REL = { estandar: { eMax: 2.2, eMin: 0, precision: 0.3 }, fino: { eMax: 2.4, eMin: 0, precision: 0.3 }, extremo: { eMax: 3, eMin: 0, precision: 0.2 } };
+/* grosor total = pared + relieve (de mínimo a máximo según lo oscuro) */
+function litoAjustes(p) { const pared = +p.pared || 0.8, eMax = Math.max(0.2, +p.eMax || 2.2), eMin = Math.min(Math.max(0, +p.eMin || 0), eMax - 0.1);
+  return { eMin: pared + eMin, eMax: pared + eMax, paso: Math.max(+p.precision || 0.3, 0.15, K.QUALITY.res < 4 ? 0.8 : 0) }; }   /* en las miniaturas, malla gruesa */
+/* partes del lienzo: tamaño en mm de cada parte (o cara del cubo) */
+function litoSegs(p) { const eT = (+p.pared || 0.8) + (+p.eMax || 2.2), H = +p.alto || 120;
+  if (p.tipo === 'C') { const a = p.ancho / 2 - eT; return { n: 4, nombre: 'Cara', w: 2 * (a - 4), h: H }; }
+  const N = Math.max(1, Math.min(4, +p.partes || 1)), Rb = p.ancho / 2 - eT, Rt = p.tipo === 'D' ? Rb * 0.72 : Rb; return { n: N, nombre: 'Parte', w: 2 * Math.PI * ((Rb + Rt) / 2 + eT / 2) / N, h: H }; }
+/* dibuja las capas de una parte: zona de W×H px que mide Wmm×Hmm. Imagen: auto = cubre la parte; si no, cx, cy (mm desde el centro), w (mm), rot (°).
+   Texto: texto, fuente, tam (alto de letra en mm), cx, cy, rot. Devuelve las cajas de cada capa (para el editor). */
+function litoPinta(x, capas, seg, X, Y, W, H, Wmm, Hmm, muestreo = 3000) {
+  const k = W / Wmm, cajas = [];
+  (capas || []).forEach((l, i) => { if ((l.seg || 0) !== seg) return; x.save(); x.translate(X + (Wmm / 2 + (+l.cx || 0)) * k, Y + (Hmm / 2 + (+l.cy || 0)) * k); x.rotate((+l.rot || 0) * Math.PI / 180);
+    if (l.t === 'txt') { const t = String(l.texto || ''); const f = font(l.fuente); const px = Math.max(1, (+l.tam || 10) * k * 1.35); x.font = `${f.w} ${px}px "${f.fam}", sans-serif`;
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = l.color || '#000'; x.fillText(t, 0, 0); const w = x.measureText(t).width; cajas.push({ i, w: w / k, h: px / k * 0.9 }); }
+    else if (l.img) { let im = l.img; const iw = im.width || 1, ih = im.height || 1; const w = l.auto ? Math.max(Wmm / iw, Hmm / ih) * iw : +l.w || Wmm, h = w * ih / iw;
+      const big = Math.max(iw, ih); if (big > muestreo) { const s = muestreo / big; const c = K.canvas(Math.max(1, Math.round(iw * s)), Math.max(1, Math.round(ih * s))); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im = c; }
+      x.imageSmoothingQuality = 'high'; x.drawImage(im, -w / 2 * k, -h / 2 * k, w * k, h * k); cajas.push({ i, w, h }); }
+    x.restore(); });
+  return cajas;
 }
 function litoClaridad(cv, w, h, p) {
   const d = cv.getContext('2d').getImageData(0, 0, w, h).data; let L = new Float32Array(w * h);
@@ -466,14 +478,13 @@ function gLitoLampara(p) {
   if (!K.hasCSG()) throw new Error('Este modelo necesita el cálculo de sólidos (Manifold), que no se ha podido cargar. Recarga la página.');
   const { eMin, eMax, paso } = litoAjustes(p); p = { ...p, _eMin: eMin, _eMax: eMax, _paso: paso };
   const h = +p.holgura || 0.2, tipo = p.tipo || 'A', H = +p.alto, hb = 4, Ht = H + 2 * hb, HB = 15;
-  const imgs = [p.img1, p.img2, p.img3, p.img4];
   const solid = s => K.solidMesh(s); const out = [];
   if (tipo === 'C') {
     const a = p.ancho / 2 - eMax, T = a - 1, mg = 2.4, Wq = 2 * (a + eMax + 4 + mg);
     /* 4 caras */
     const nI = Math.max(2, Math.round(2 * (a - 4) / paso)), nJ = Math.max(2, Math.round(H / paso));
     for (let c = 0; c < 4; c++) {
-      const cv = K.canvas(nI, nJ); const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, nI, nJ); if (imgs[c]) litoDibuja(x, imgs[c], 0, 0, nI, nJ, p); if (c === 0) litoTexto(x, p, 0, 0, nI, nJ, 1 / paso);
+      const cv = K.canvas(nI, nJ); const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, nI, nJ); litoPinta(x, p.capas, c, 0, 0, nI, nJ, 2 * (a - 4), H, +p.muestreo || 3000);
       const L = litoClaridad(cv, nI, nJ, p);
       const W = 2 * T, Hp = H + 6;
       const m = litoCara(W, Hp, (i, j, nx, ny) => { const t = -T + W * i / (nx - 1), z = Hp * (1 - j / (ny - 1)); if (Math.abs(t) > a - 4 || z < 3 || z > H + 3) return eMax;
@@ -499,7 +510,8 @@ function gLitoLampara(p) {
   const rIn = z => Rb + (Rt - Rb) * z / Ht; const Rm = (Rb + Rt) / 2 + eMax / 2;
   const ns = Math.max(96, Math.round(2 * Math.PI * Rm / paso)), nz = Math.max(8, Math.round(Ht / paso)); const nzi = Math.max(2, Math.round(H / paso));
   const cv = K.canvas(ns, nzi); const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, ns, nzi);
-  for (let k = 0; k < N; k++) { const X0 = Math.round(ns * k / N), X1 = Math.round(ns * (k + 1) / N); x.save(); x.beginPath(); x.rect(X0, 0, X1 - X0, nzi); x.clip(); if (imgs[k]) litoDibuja(x, imgs[k], X0, 0, X1 - X0, nzi, p); if (k === 0) litoTexto(x, p, X0, 0, X1 - X0, nzi, 1 / paso); x.restore(); }
+  const sg = litoSegs(p);
+  for (let k = 0; k < N; k++) { const X0 = Math.round(ns * k / N), X1 = Math.round(ns * (k + 1) / N); x.save(); x.beginPath(); x.rect(X0, 0, X1 - X0, nzi); x.clip(); litoPinta(x, p.capas, k, X0, 0, X1 - X0, nzi, sg.w, H, +p.muestreo || 3000); x.restore(); }
   const L = litoClaridad(cv, ns, nzi, p);
   /* la imagen se ve desde fuera de izquierda a derecha al girar en sentido antihorario visto desde arriba */
   const pant = litoPantalla(rIn, (s, j) => { const z = Ht * j / nz; if (z < hb || z > H + hb) return eMax; const jj = Math.min(nzi - 1, Math.max(0, Math.round((H + hb - z) / H * (nzi - 1)))); return litoGrosor(p, L[jj * ns + s]); }, Ht, ns, nz);
@@ -521,7 +533,7 @@ function gLitoLampara(p) {
   /* tapa (boca abajo: la cara de fuera sobre la cama) */
   if (tipo === 'B') {
     const Rd = Rt - 2; const ring = K.subtract(mCyl(5, RoT, RoT, 0, 160), ranuraDe(Rt, 2, 6), mCyl(7, Rd, Rd, -1, Math.max(48, Math.round(2 * Math.PI * Rd / paso))));
-    const n = Math.max(2, Math.round(2 * Rd / paso)); const cv2 = K.canvas(n, n); const x2 = cv2.getContext('2d'); x2.fillStyle = '#fff'; x2.fillRect(0, 0, n, n); if (p.imgTapa) litoDibuja(x2, p.imgTapa, 0, 0, n, n, p);
+    const n = Math.max(2, Math.round(2 * Rd / paso)); const cv2 = K.canvas(n, n); const x2 = cv2.getContext('2d'); x2.fillStyle = '#fff'; x2.fillRect(0, 0, n, n); if (p.imgTapa) litoPinta(x2, [{ t: 'img', img: p.imgTapa, auto: true }], 0, 0, 0, n, n, 2 * Rd, 2 * Rd, +p.muestreo || 3000);
     const L2 = litoClaridad(cv2, n, n, p);
     /* boca abajo: se ve desde arriba en espejo → se invierte x */
     const disco = litoDisco(Rd, (xx, yy) => { if (Math.hypot(xx, yy) >= Rd) return eMax; const i = Math.round((xx + Rd) / (2 * Rd) * (n - 1)), j = Math.round((Rd - yy) / (2 * Rd) * (n - 1)); return litoGrosor(p, L2[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, n - 1 - i))]); }, paso).mesh;
@@ -1532,18 +1544,21 @@ M('caja-sellos', 'Caja organizadora con divisiones', 'Caja con compartimentos (s
 M('galleta', 'Adorno galleta', 'Figuras tipo galleta con glaseado y nombre.', PLACA({ def: 'galleta', ancho: 55, alto: 65, texto: 'Noa', linea2: false, borde: 0, glaseado: true, fuente: 'pacifico', formas: ['galleta', 'corazon', 'estrella', 'arbol', 'casa', 'bola', 'campana', 'lazo', 'circulo', 'nube'] }), p => gPlaca(p, { c1: C.marron }));
 M('medallon', 'Medallón con nombre', 'Placa con forma, icono y texto.', PLACA({ def: 'corazon', ancho: 50, alto: 46, texto: 'Mamá', texto2: '2026', icono: '🌸' }), p => gPlaca(p, { c1: C.rosa }));
 M('litofania', 'Litofanía', 'Foto que se ve al trasluz.', [img('img', 'Foto', 'foto', { hint: 'Foto o dibujo; lo blanco deja pasar la luz' }), num('ancho', 'Ancho', 100, 40, 180), num('eMin', 'Grosor mínimo', 0.8, 0.4, 2, 0.1), num('eMax', 'Grosor máximo', 3.2, 1.5, 6, 0.1), num('marco', 'Marco', 3, 0, 8), chk('invertir', 'Invertir', false)], p => gLitofania(p));
-const LITO_IMG = (k, label, n, o = {}) => img(k, label, 'foto', { hint: 'Foto o dibujo; lo blanco deja pasar la luz', show: q => (q.tipo === 'C' ? 4 : +q.partes || 1) >= n, ...o });
+const LITO_AJ = { eMax: 'eMax', eMin: 'eMin', precision: 'precision' };
+const reliPreset = v => Object.keys(LITO_REL).find(k => Object.keys(LITO_AJ).every(q => Math.abs(+v[q] - LITO_REL[k][q]) < 1e-6)) || 'personal';
 M('lamp-litofania', 'Lámpara de litofanía', 'Foto que se ve al encender: cilindro, cubo o cónica, para el kit de luz MH001.', [
   sel('tipo', 'Tipo de lámpara', 'A', { A: 'A · Cilindro con tapa', B: 'B · Cilindro con foto en la tapa', C: 'C · Cubo de 4 caras', D: 'D · Cónica con pie' }),
   num('alto', 'Alto de la foto', 120, 60, 180, 5), num('ancho', 'Ancho (diámetro o lado)', 90, 80, 150, 1),
   sel('partes', 'Lienzo lateral', '1', { 1: 'Completo (una foto alrededor)', 2: '2 partes', 3: '3 partes', 4: '4 partes' }, { show: q => q.tipo !== 'C' }),
-  LITO_IMG('img1', 'Imagen 1', 1), LITO_IMG('img2', 'Imagen 2', 2), LITO_IMG('img3', 'Imagen 3', 3), LITO_IMG('img4', 'Imagen 4', 4),
+  { k: 'capas', label: 'Capas de contenido', type: 'lienzo', nuevo: d => [{ t: 'img', seg: 0, auto: true, img: d('foto') }] },
   img('imgTapa', 'Imagen de la tapa', 'foto', { hint: 'Se recorta en redondo', show: q => q.tipo === 'B' }),
-  sel('encaje', 'Encaje de la imagen', 'cubrir', { cubrir: 'Llenar (recorta lo que sobra)', entera: 'Entera (sin recortar)' }), cnt('escalaImg', 'Escala de la imagen', 100, 50, 200, { unit: '%' }),
-  txt('texto', 'Texto (sobre la imagen 1)', ''), fnt('fuente', 'Fuente', 'fredoka', { show: q => !!String(q.texto || '').trim() }), num('tamTexto', 'Tamaño del texto', 12, 5, 40, 1, { show: q => !!String(q.texto || '').trim() }),
-  sel('relieve', 'Ajustes de relieve', 'estandar', { estandar: 'Estándar', fino: 'Fino (más detalle, archivo más grande)', extremo: 'Extremo (más contraste)', propio: 'A mano' }),
-  num('eMin', 'Grosor mínimo', 0.8, 0.4, 2, 0.1, { show: q => q.relieve === 'propio' }), num('eMax', 'Grosor máximo', 3, 1.6, 5, 0.1, { show: q => q.relieve === 'propio' }),
-  num('precision', 'Precisión de la malla', 0.5, 0.3, 1, 0.05, { show: q => q.relieve === 'propio' }),
+  sel('relieve', 'Ajustes de relieve', 'estandar', { estandar: 'Estándar · 2,2 / 0 / 0,3', fino: 'Fino · 2,4 / 0 / 0,3', extremo: 'Extremo · 3 / 0 / 0,2', personal: 'Personalizado' },
+    { alCambiar: v => { if (LITO_REL[v.relieve]) Object.assign(v, LITO_REL[v.relieve]); return Object.keys(LITO_AJ); } }),
+  num('eMax', 'Grosor elevado máx.', 2.2, 0.4, 5, 0.1, { alCambiar: v => { v.relieve = reliPreset(v); return ['relieve']; } }),
+  num('eMin', 'Grosor mínimo de relieve', 0, 0, 2, 0.1, { alCambiar: v => { v.relieve = reliPreset(v); return ['relieve']; } }),
+  num('precision', 'Precisión de malla de relieve', 0.3, 0.15, 1, 0.05, { alCambiar: v => { v.relieve = reliPreset(v); return ['relieve']; } }),
+  num('pared', 'Grosor de la pared (debajo del relieve)', 0.8, 0.4, 2, 0.1),
+  cnt('muestreo', 'Resolución de muestreo de imagen', 3000, 500, 6000, { unit: 'px' }),
   cnt('brillo', 'Brillo', 0, -50, 50, { unit: '%' }), cnt('contraste', 'Contraste', 0, -50, 50, { unit: '%' }), num('gamma', 'Gamma', 1, 0.4, 2.5, 0.1, { unit: '' }),
   num('suavizado', 'Suavizado', 0, 0, 2, 0.1), chk('invertir', 'Invertir imagen', false),
   num('holgura', 'Holgura de encaje', 0.2, 0.1, 0.5, 0.05),
@@ -1772,5 +1787,5 @@ const CATEGORIES = [
   { id: 'colorear', name: 'Colorear', icon: '🖍️', desc: 'Para pintar a partir de cualquier dibujo, y puzles.', models: ['col-relieve', 'col-hundida-forma', 'col-hundida-offset', 'col-2partes', 'puzzle', 'multipartes'] },
   { id: 'oficina', name: 'Oficina', icon: '✏️', desc: 'Portalápices, marcapáginas, tarjetas y placas.', models: ['portalapices', 'mp-floral', 'mp-elegante', 'mp-geometrico', 'mp-imagen', 'sello-molde-img', 'sello-molde-txt', 'cuadro', 'tarjeta', 'tarjeta-tela', 'soporte-tarjetas', 'portaboli', 'organizador-hex', 'placa-prof', 'rascar', 'panuelos', 'mp-silueta', 'cuadro-tela'] },
 ];
-return { MODELS, CATEGORIES, C };
+return { MODELS, CATEGORIES, C, LITO: { pinta: litoPinta, segs: litoSegs } };
 })();

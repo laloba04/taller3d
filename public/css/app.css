@@ -126,3 +126,16 @@ button{font:inherit;cursor:pointer}
 .f .pista { display: block; margin-top: 4px; font-size: 12px; color: #777; }
 /* móvil: la barra del visor pasa a dos líneas en vez de cortar el último botón */
 @media (max-width:860px){.stage-bar{flex-wrap:wrap;gap:6px}.stage-bar #dims{flex:1 1 100%}.stage-bar .sep{display:none}.stage-bar .ghost{white-space:nowrap;padding:6px 9px}}
+
+/* editor del lienzo (lámpara de litofanía) */
+.lz-segs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+.lz-wrap{display:flex;justify-content:center;background:repeating-conic-gradient(#eee 0 25%,#fafafa 0 50%) 0 0/16px 16px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.lz-cv{touch-action:none;cursor:move;box-shadow:0 1px 4px rgba(0,0,0,.15);background:#fff;max-width:100%}
+.lz-ctl{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.lz-ctl .btnrow{align-items:center}
+.lz-ctl label.chip{position:relative;margin:0;display:inline-block}
+.lz-ctl label.chip input{display:none}
+.lz-row{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px;font-size:12px;font-weight:600}
+.lz-row input[type=range]{width:100%;accent-color:var(--acc)}
+.lz-row input[type=text],.lz-row select{width:100%}
+.lz-acc .ghost{padding:6px 10px}

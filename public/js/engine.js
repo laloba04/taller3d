@@ -5,7 +5,7 @@ const JOBS = (() => {
 const { MODELS } = CAT;
 
 async function fontsFor(m, v) {
-  const ids = new Set(['montserrat']); for (const p of m.params) if (p.type === 'font') ids.add(v[p.k]);
+  const ids = new Set(['montserrat']); for (const p of m.params) { if (p.type === 'font') ids.add(v[p.k]); if (p.type === 'lienzo') for (const l of v[p.k] || []) if (l.t === 'txt') ids.add(l.fuente); }
   await Promise.all([...ids].map(id => K.loadFont(K.font(id))));
 }
 /* resultado del generador → piezas con malla (una por color/capa) */
