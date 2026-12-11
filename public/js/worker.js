@@ -5,7 +5,7 @@ importScripts(
   'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
   'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
   '../vendor/manifold/manifold.js',
-  'core.js', 'models.js', 'engine.js');
+  'core.js', 'models.js', 'bambu.js', 'engine.js');
 
 const MF_BASE = new URL('../vendor/manifold/', self.location.href).href;
 const manifold = (async () => {

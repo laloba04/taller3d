@@ -25,7 +25,7 @@ function pack(parts) { return parts.map(p => ({ ...p, mesh: { pos: Float32Array.
 async function gen({ id, values }) {
   const m = MODELS[id]; if (!m) throw new Error('Modelo desconocido: ' + id);
   await fontsFor(m, values); K.MESH_WARN.n = 0;
-  try { const r = m.gen(values); return { parts: pack(toParts(r)), note: r.note || '', csg: K.hasCSG(), warn: K.MESH_WARN.n }; }
+  try { const r = m.gen(values); return { parts: pack(toParts(r)), note: r.note || '', placas: r.placas || null, csg: K.hasCSG(), warn: K.MESH_WARN.n }; }
   finally { K.csgFree(); }
 }
 async function thumb({ id, values }) {
@@ -34,13 +34,17 @@ async function thumb({ id, values }) {
   try { return K.renderThumb(m.gen(values)); } finally { K.setQuality(old.maxPx, old.res); K.csgFree(); }
 }
 /* ZIP con STL (una sola malla; unida en un sólido válido si hay Manifold) + 3MF (una pieza por color) + LEEME */
-async function zip({ parts, title, base, readme }) {
+/* con placas (p. ej. la lámpara de litofanía): el 3MF es un proyecto de Bambu con cada pieza en su placa; si no se pueden bajar los perfiles de Bambu, sale el 3MF normal */
+async function zip({ parts, title, base, readme, placas, impresora }) {
   const meshes = parts.map(p => p.mesh); const joined = K.unionMeshes(meshes);
-  const stl = K.toSTL(joined ? [joined] : meshes); const tmf = await K.to3MF(parts, title);
+  let tmf = null, bambu = null;
+  if (placas && placas.length && typeof BAMBU !== 'undefined') { try { tmf = await BAMBU.proyecto(parts, placas, impresora, title); bambu = 'ok'; } catch (e) { console.warn('Sin perfiles de Bambu; sale el 3MF normal.', e); bambu = e.message || String(e); } }
+  if (!tmf) tmf = await K.to3MF(parts, title);
+  const stl = K.toSTL(joined ? [joined] : meshes);
   const stlInfo = joined ? 'todas las piezas unidas en un único sólido cerrado.' : 'todas las piezas en un mismo archivo (sin unir).';
   const z = new JSZip(); z.file(base + '.stl', stl); z.file(base + '.3mf', tmf);
   z.file('LEEME.txt', readme.replace('{STL}', stlInfo));
-  return { blob: await z.generateAsync({ type: 'blob', compression: 'DEFLATE' }), joined: !!joined };
+  return { blob: await z.generateAsync({ type: 'blob', compression: 'DEFLATE' }), joined: !!joined, bambu };
 }
 /* comprueba cada pieza (cerrada, volumen, género); lo usan las pruebas */
 function check({ parts }) { try { return parts.map(p => ({ name: p.name, ...K.checkMesh(p.mesh) })); } finally { K.csgFree(); } }

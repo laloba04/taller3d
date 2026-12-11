@@ -200,21 +200,24 @@ function lienzoEditor(m, p, v) {
   const hint = el('small', { class: 'pista' }, 'Arrastra para colocar y usa la rueda (o «Escala») para acercar. Lo oscuro sale más grueso y se ve más oscuro con la luz.');
   const inpImg = el('input', { type: 'file', accept: 'image/*' }), inpCambia = el('input', { type: 'file', accept: 'image/*' });
   const leeImg = (inp, fn) => inp.addEventListener('change', () => { const file = inp.files[0]; if (!file) return; const im = new Image(); im.onload = () => { fn(im); inp.value = ''; }; im.onerror = () => showErr('No se ha podido leer esa imagen.'); im.src = URL.createObjectURL(file); });
-  const dims = () => L.segs(v);
+  const TAPA = 9; /* la foto de la tapa (tipo B) va en la capa 9 */
+  const dims = () => { const d = L.segs(v); if (seg === TAPA && d.tapa) return { ...d, w: d.tapa, h: d.tapa }; return d; };
   const changed = () => { draw(); schedule(); };
   /* una capa «auto» (cubre la parte) pasa a tener posición propia al tocarla */
   const fija = l => { if (l.t === 'img' && l.auto) { const d = dims(), iw = l.img.width || 1, ih = l.img.height || 1; l.w = Math.max(d.w / iw, d.h / ih) * iw; l.cx = 0; l.cy = 0; l.rot = l.rot || 0; l.auto = false; } return l; };
   const cubre = (l, d) => Math.max(d.w / (l.img.width || 1), d.h / (l.img.height || 1)) * (l.img.width || 1);
   function draw() {
-    const d = dims(); if (seg >= d.n) seg = 0;
+    const d0 = L.segs(v); if (seg === TAPA ? !d0.tapa : seg >= d0.n) seg = 0; const d = dims();
     const W = Math.min(cv.parentNode ? cv.parentNode.clientWidth || 300 : 300, 340), H = Math.min(W * d.h / d.w, 420), Wc = H * d.w / d.h;
     const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(Wc * dpr); cv.height = Math.round(H * dpr); cv.style.width = Wc + 'px'; cv.style.height = H + 'px';
     const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
     cajas = L.pinta(x, capas(), seg, 0, 0, cv.width, cv.height, d.w, d.h, 1200);
     const k = cv.width / d.w, l = capas()[sel];
+    if (seg === TAPA) { const r = cv.width / 2; x.save(); x.fillStyle = 'rgba(40,40,60,.55)'; x.beginPath(); x.rect(0, 0, cv.width, cv.height); x.arc(r, r, r, 0, 2 * Math.PI, true); x.fill('evenodd'); x.restore(); }
     if (l && (l.seg || 0) === seg) { const c = cajas.find(c => c.i === sel); if (c) { const lx = l.auto ? 0 : +l.cx || 0, ly = l.auto ? 0 : +l.cy || 0;
       x.save(); x.translate((d.w / 2 + lx) * k, (d.h / 2 + ly) * k); x.rotate((+l.rot || 0) * Math.PI / 180); x.strokeStyle = '#1f7a6d'; x.lineWidth = 2 * dpr; x.setLineDash([6 * dpr, 4 * dpr]); x.strokeRect(-c.w / 2 * k, -c.h / 2 * k, c.w * k, c.h * k); x.restore(); } }
-    segBar.innerHTML = ''; if (d.n > 1) for (let i = 0; i < d.n; i++) { const b = el('button', { type: 'button', class: 'chip' + (i === seg ? ' on' : '') }, d.nombre + ' ' + (i + 1)); b.addEventListener('click', () => { seg = i; const j = capas().findIndex(c => (c.seg || 0) === i); sel = j; draw(); }); segBar.append(b); }
+    segBar.innerHTML = ''; const tabs = []; if (d0.n > 1) for (let i = 0; i < d0.n; i++) tabs.push([i, d0.nombre + ' ' + (i + 1)]); else tabs.push([0, 'Alrededor']); if (d0.tapa) tabs.push([TAPA, 'Tapa']);
+    if (tabs.length > 1) for (const [i, t] of tabs) { const b = el('button', { type: 'button', class: 'chip' + (i === seg ? ' on' : '') }, t); b.addEventListener('click', () => { seg = i; sel = capas().findIndex(c => (c.seg || 0) === i); draw(); }); segBar.append(b); }
     controles();
   }
   function controles() {
@@ -231,7 +234,8 @@ function lienzoEditor(m, p, v) {
       ctl.append(fila('Texto', t), fila('Fuente', f), fila('Tamaño', rango(3, Math.round(d.h / 2), 0.5, l.tam || 10, x => { l.tam = x; })));
     } else {
       const cam = el('label', { class: 'chip' }, 'Cambiar imagen', inpCambia);
-      ctl.append(el('div', { class: 'btnrow' }, cam), fila('Escala', rango(0.1, 4, 0.01, l.auto ? 1 : (+l.w || 1) / cubre(l, d), x => { fija(l); l.w = x * cubre(l, d); })));
+      const ajusta = (txt, fn) => { const b = el('button', { type: 'button', class: 'ghost' }, txt); b.addEventListener('click', () => { const iw = l.img.width || 1, ih = l.img.height || 1; l.auto = false; l.cx = 0; l.cy = 0; l.rot = 0; l.w = fn(iw, ih); changed(); }); return b; };
+      ctl.append(el('div', { class: 'btnrow' }, cam, ajusta('Ajustar al ancho', () => d.w), ajusta('Ajustar al alto', (iw, ih) => d.h * iw / ih), ajusta('Entera', (iw, ih) => Math.min(d.w / iw, d.h / ih) * iw)), fila('Escala', rango(0.1, 4, 0.01, l.auto ? 1 : (+l.w || 1) / cubre(l, d), x => { fija(l); l.w = x * cubre(l, d); })));
     }
     ctl.append(fila('Giro', rango(-180, 180, 1, +l.rot || 0, x => { fija(l); l.rot = x; })));
     const bt = (txt, fn, title) => { const b = el('button', { type: 'button', class: 'ghost', title: title || txt }, txt); b.addEventListener('click', () => { fn(); changed(); }); return b; };
@@ -272,6 +276,7 @@ async function regenerate() {
       const cols = state.colors[m.id] || (state.colors[m.id] = {});
       res.parts.forEach(p => { if (cols[p.name]) p.color = cols[p.name]; });
       state.result = res; showMeshes(res.parts); renderLayers(res.parts);
+      const imp = $('#dl-impresora'); imp.classList.toggle('hidden', !res.placas); if (res.placas) { try { imp.querySelector('select').value = localStorage.getItem('t3d-impresora') || 'A1'; } catch (e) { } }
       const note = [m.note, res.note].filter(Boolean).join(' '); $('#m-note').textContent = note; $('#m-note').classList.toggle('hidden', !note);
       if (!res.parts.length) showErr('Con estos valores no sale ninguna pieza. Revisa el texto o la imagen.');
     }
@@ -291,8 +296,10 @@ async function download() {
     const v = vals(m); const tag = String(v.texto || v.nombre || v.usuario || v.letra || '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 24);
     const base = m.id + (tag ? '-' + tag : '');
     const readme = `${m.name}\nGenerado con Taller 3D.\n\n${base}.3mf: cada capa es una pieza con su color (asígnale filamento en el laminador).\n${base}.stl: {STL}\n\nPiezas:\n` + r.parts.map(p => `- ${p.name}${p.z1 !== undefined ? ` (z ${p.z0}–${p.z1} mm)` : ''}`).join('\n') + '\n';
-    const { blob } = await Engine.zip({ parts: partsColocadas(r.parts).map(p => ({ name: p.name, color: p.color, mesh: p.mesh })), title: m.name, base, readme });
-    $('#dl-msg').textContent = await saveFile(base + '.zip', blob);
+    const impresora = $('#dl-impresora select').value; try { localStorage.setItem('t3d-impresora', impresora); } catch (e) { }
+    const readme2 = r.placas ? readme.replace('cada capa es una pieza con su color (asígnale filamento en el laminador).', `proyecto de Bambu Studio (${impresora}) con cada pieza en su placa: ` + r.placas.map((p, i) => `${i + 1}) ${p.nombre}`).join(', ') + '.') : readme;
+    const { blob, bambu } = await Engine.zip({ parts: partsColocadas(r.parts).map(p => ({ name: p.name, color: p.color, mesh: p.mesh })), title: m.name, base, readme: readme2, placas: r.placas, impresora });
+    $('#dl-msg').textContent = await saveFile(base + '.zip', blob) + (bambu && bambu !== 'ok' ? ' Ojo: no se han podido bajar los ajustes de Bambu, así que el 3MF va sin placas (' + bambu + ').' : '');
   } catch (e) { console.error(e); $('#dl-msg').textContent = 'Error al crear los archivos: ' + (e.message || e); }
   btn.disabled = false;
 }
