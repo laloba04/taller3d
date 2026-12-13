@@ -397,12 +397,12 @@ function gLitofania(p) {
    Todo sale colocado para imprimir: pantalla y caras de pie, base y tapa con la cara de fuera sobre la cama. */
 const PUCK = { d: 59.5, h: 8.3 };
 /* ajustes de relieve: rellenan los tres campos, que luego se pueden cambiar a mano */
-const LITO_REL = { estandar: { eMax: 2.2, eMin: 0, precision: 0.3 }, fino: { eMax: 2.4, eMin: 0, precision: 0.3 }, extremo: { eMax: 3, eMin: 0, precision: 0.2 } };
+const LITO_REL = { predet: { eMax: 3.2, eMin: 0.8, precision: 0.3 }, estandar: { eMax: 2.2, eMin: 0, precision: 0.3 }, fino: { eMax: 2.4, eMin: 0, precision: 0.3 }, extremo: { eMax: 3, eMin: 0, precision: 0.2 } };
 /* grosor total = pared + relieve (de mínimo a máximo según lo oscuro) */
-function litoAjustes(p) { const pared = +p.pared || 0.8, eMax = Math.max(0.2, +p.eMax || 2.2), eMin = Math.min(Math.max(0, +p.eMin || 0), eMax - 0.1);
+function litoAjustes(p) { const pared = +p.pared || 0.8, eMax = Math.max(0.2, +p.eMax || 3.2), eMin = Math.min(Math.max(0, p.eMin == null ? 0.8 : +p.eMin), eMax - 0.1);
   return { eMin: pared + eMin, eMax: pared + eMax, paso: Math.max(+p.precision || 0.3, 0.15, K.QUALITY.res < 4 ? 0.8 : 0) }; }   /* en las miniaturas, malla gruesa */
 /* partes del lienzo: tamaño en mm de cada parte (o cara del cubo) */
-function litoSegs(p) { const eT = (+p.pared || 0.8) + (+p.eMax || 2.2), H = +p.alto || 120;
+function litoSegs(p) { const eT = (+p.pared || 0.8) + (+p.eMax || 3.2), H = +p.alto || 120;
   if (p.tipo === 'C') { const a = p.ancho / 2 - eT; return { n: 4, nombre: 'Cara', w: 2 * (a - 4), h: H }; }
   const N = Math.max(1, Math.min(4, +p.partes || 1)), Rb = p.ancho / 2 - eT, Rt = p.tipo === 'D' ? Rb * 0.72 : Rb; return { n: N, nombre: 'Parte', w: 2 * Math.PI * ((Rb + Rt) / 2 + eT / 2) / N, h: H, tapa: p.tipo === 'B' ? 2 * (Rt - 2) : 0 }; }
 const LITO_TAPA = 9;
@@ -1568,10 +1568,10 @@ M('lamp-litofania', 'Lámpara de litofanía', 'Foto que se ve al encender: cilin
   chk('imanes', 'Imanes en la tapa (cubo)', false, { show: q => q.tipo === 'C' }),
   num('imanD', 'Diámetro del imán', 6, 2, 10, 0.5, { show: q => q.tipo === 'C' && q.imanes }), num('imanH', 'Alto del imán', 2, 1, 5, 0.5, { show: q => q.tipo === 'C' && q.imanes }),
   { k: 'capas', label: 'Capas de contenido', type: 'lienzo', nuevo: d => [{ t: 'img', seg: 0, auto: true, img: d('foto') }, { t: 'img', seg: 9, auto: true, img: d('foto') }] },
-  sel('relieve', 'Ajustes de relieve', 'estandar', { estandar: 'Estándar · 2,2 / 0 / 0,3', fino: 'Fino · 2,4 / 0 / 0,3', extremo: 'Extremo · 3 / 0 / 0,2', personal: 'Personalizado' },
+  sel('relieve', 'Ajustes de relieve', 'predet', { predet: 'Predeterminado · 3,2 / 0,8 / 0,3', estandar: 'Estándar · 2,2 / 0 / 0,3', fino: 'Fino · 2,4 / 0 / 0,3', extremo: 'Extremo · 3 / 0 / 0,2', personal: 'Personalizado' },
     { alCambiar: v => { if (LITO_REL[v.relieve]) Object.assign(v, LITO_REL[v.relieve]); return Object.keys(LITO_AJ); } }),
-  num('eMax', 'Grosor elevado máx.', 2.2, 0.4, 5, 0.1, { alCambiar: v => { v.relieve = reliPreset(v); return ['relieve']; } }),
-  num('eMin', 'Grosor mínimo de relieve', 0, 0, 2, 0.1, { alCambiar: v => { v.relieve = reliPreset(v); return ['relieve']; } }),
+  num('eMax', 'Grosor elevado máx.', 3.2, 0.4, 5, 0.1, { alCambiar: v => { v.relieve = reliPreset(v); return ['relieve']; } }),
+  num('eMin', 'Grosor mínimo de relieve', 0.8, 0, 2, 0.1, { alCambiar: v => { v.relieve = reliPreset(v); return ['relieve']; } }),
   num('precision', 'Precisión de malla de relieve', 0.3, 0.15, 1, 0.05, { alCambiar: v => { v.relieve = reliPreset(v); return ['relieve']; } }),
   num('pared', 'Grosor de la pared (debajo del relieve)', 0.8, 0.4, 2, 0.1),
   cnt('muestreo', 'Resolución de muestreo de imagen', 3000, 500, 6000, { unit: 'px' }),
