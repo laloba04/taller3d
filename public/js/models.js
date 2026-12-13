@@ -452,10 +452,21 @@ function litoDisco(R, grosor, paso) {
   for (let i = 1; i < nr; i++) for (let s = 0; s < ns; s++) I.push(T(i, s), T(i + 1, s), T(i + 1, s + 1), T(i, s), T(i + 1, s + 1), T(i, s + 1));
   K.fixOrientation(m); return { mesh: m, ns };
 }
+/* sin voladizos: las pantallas y caras se imprimen de pie, así que el grosor no puede crecer hacia arriba más de lo que sube
+   (45°). Columna de abajo arriba; fijo = bordes que encajan en las ranuras (no se tocan). Dentro de la imagen se rebaja lo que
+   sobresale por debajo de lo oscuro; justo debajo de un borde grueso se hace una rampa de 45° hasta él. */
+function litoSinVoladizo(v, fijo, dz) {
+  const n = v.length; for (let k = 1; k < n; k++) if (!fijo[k]) v[k] = Math.min(v[k], v[k - 1] + dz);
+  for (let k = n - 2; k >= 0; k--) if (!fijo[k]) v[k] = Math.max(v[k], v[k + 1] - dz);
+  return v;
+}
 /* cara plana del cubo, de pie: ancho W (x), alto Hp (z), relieve hacia -y desde y=0 */
-function litoCara(W, Hp, grosor, paso) {
+function litoCara(W, Hp, grosor, paso, fijo) {
   const nx = Math.max(2, Math.round(W / paso)) + 1, ny = Math.max(2, Math.round(Hp / paso)) + 1; const hm = new Float32Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) hm[j * nx + i] = grosor(i, j, nx, ny);
+  /* fila j = 0 es la de arriba */
+  if (fijo) { const dz = Hp / (ny - 1), col = new Float32Array(ny), fx = new Uint8Array(ny);
+    for (let i = 0; i < nx; i++) { for (let k = 0; k < ny; k++) { const j = ny - 1 - k; col[k] = hm[j * nx + i]; fx[k] = fijo(i, j, nx, ny) ? 1 : 0; } litoSinVoladizo(col, fx, dz); for (let k = 0; k < ny; k++) hm[(ny - 1 - k) * nx + i] = col[k]; } }
   const m = K.heightMesh(hm, nx, ny, W / (nx - 1)); const sy = (Hp / (ny - 1)) / (W / (nx - 1)); const P = m.pos;
   for (let k = 0; k < P.length; k += 3) { const x = P[k], y = P[k + 1] * sy, z = P[k + 2]; P[k] = x; P[k + 1] = -z; P[k + 2] = y + Hp / 2; }
   K.fixOrientation(m); return m;
@@ -495,7 +506,8 @@ function gLitoLampara(p) {
       const L = litoClaridad(cv, nI, nJ, p);
       const W = 2 * T, Hp = H + 6;
       const m = litoCara(W, Hp, (i, j, nx, ny) => { const t = -T + W * i / (nx - 1), z = Hp * (1 - j / (ny - 1)); if (Math.abs(t) > a - 4 || z < 3 || z > H + 3) return eMax;
-        const ii = Math.min(nI - 1, Math.max(0, Math.round((t + a - 4) / (2 * (a - 4)) * (nI - 1)))), jj = Math.min(nJ - 1, Math.max(0, Math.round((H + 3 - z) / H * (nJ - 1)))); return litoGrosor(p, L[jj * nI + ii]); }, paso);
+        const ii = Math.min(nI - 1, Math.max(0, Math.round((t + a - 4) / (2 * (a - 4)) * (nI - 1)))), jj = Math.min(nJ - 1, Math.max(0, Math.round((H + 3 - z) / H * (nJ - 1)))); return litoGrosor(p, L[jj * nI + ii]); }, paso,
+        (i, j, nx, ny) => { const z = Hp * (1 - j / (ny - 1)); return z < 3 || z > H + 3; });
       out.push(LM('Cara ' + (c + 1), m, C.translucido));
     }
     /* base con columnas y tapa */
@@ -525,7 +537,11 @@ function gLitoLampara(p) {
   for (let k = 0; k < N; k++) { const X0 = Math.round(ns * k / N), X1 = Math.round(ns * (k + 1) / N); x.save(); x.beginPath(); x.rect(X0, 0, X1 - X0, nzi); x.clip(); litoPinta(x, p.capas, k, X0, 0, X1 - X0, nzi, sg.w, H, +p.muestreo || 3000); x.restore(); }
   const L = litoClaridad(cv, ns, nzi, p);
   /* la imagen se ve desde fuera de izquierda a derecha al girar en sentido antihorario visto desde arriba */
-  const pant = litoPantalla(rIn, (s, j) => { const z = Ht * j / nz; if (z < hb || z > H + hb) return eMax; const jj = Math.min(nzi - 1, Math.max(0, Math.round((H + hb - z) / H * (nzi - 1)))); return litoGrosor(p, L[jj * ns + s]); }, Ht, ns, nz);
+  const Tg = new Float32Array((nz + 1) * ns), fx = new Uint8Array(nz + 1), col = new Float32Array(nz + 1);
+  for (let j = 0; j <= nz; j++) { const z = Ht * j / nz; fx[j] = z < hb || z > H + hb ? 1 : 0; }
+  for (let s = 0; s < ns; s++) { for (let j = 0; j <= nz; j++) { const z = Ht * j / nz; col[j] = fx[j] ? eMax : litoGrosor(p, L[Math.min(nzi - 1, Math.max(0, Math.round((H + hb - z) / H * (nzi - 1)))) * ns + s]); }
+    litoSinVoladizo(col, fx, Ht / nz); for (let j = 0; j <= nz; j++) Tg[j * ns + s] = col[j]; }
+  const pant = litoPantalla(rIn, (s, j) => Tg[j * ns + s], Ht, ns, nz);
   out.push(LM('Pantalla', pant, C.translucido));
   const ex = tipo === 'D' ? 0.2 : 0; const ranuraDe = (R, z0, z1) => mAro(z1 - z0, R - h - ex, R + eMax + h + ex, z0);
   const RoB = Rb + eMax + 3, RoT = Rt + eMax + 3;
