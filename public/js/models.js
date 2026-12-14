@@ -396,6 +396,8 @@ function gLitofania(p) {
    Tipos: A cilindro con tapa · B cilindro con foto en la tapa · C cubo de 4 caras · D pantalla cónica con pie.
    Todo sale colocado para imprimir: pantalla y caras de pie, base y tapa con la cara de fuera sobre la cama. */
 const PUCK = { d: 59.5, h: 8.3 };
+const LITO_CABLE = 5;      /* hondo del canal del cable bajo el disco LED */
+const LITO_USB = 10;       /* radio del agujero del pie (D): por él pasa el enchufe USB con su funda (≈16 × 8 mm) */
 /* ajustes de relieve: rellenan los tres campos, que luego se pueden cambiar a mano */
 const LITO_REL = { predet: { eMax: 3.2, eMin: 0.8, precision: 0.3 }, estandar: { eMax: 2.2, eMin: 0, precision: 0.3 }, fino: { eMax: 2.4, eMin: 0, precision: 0.3 }, extremo: { eMax: 3, eMin: 0, precision: 0.2 } };
 /* grosor total = pared + relieve (de mínimo a máximo según lo oscuro) */
@@ -479,8 +481,9 @@ function litoHuecoLed(zTop, h, bajo, p = {}) {
   if (p.luz === 'vela') { const rv = (+p.velaD || 38) / 2 + h, pd = 8, zp = zTop - pd, ra = Math.min(12, rv * 0.55);
     return [mCyl(pd + 1, rv, rv, zp, 96), bajo === 'hueco' ? mCyl(zp + 2, ra, ra, -1, 48) : mCyl(11, ra, ra, zp - 10, 48)]; }
   const rp = PUCK.d / 2 + h / 2, pd = PUCK.h + 0.4, zp = zTop - pd;
-  const l = [mCyl(pd + 1, rp, rp, zp, 128), mBox(-4.5, -rp - 3, zp - 3, 4.5, 0, zTop + 1)];
-  if (bajo === 'hueco') l.push(mCyl(zp + 1, 22, 22, -1, 96), mBox(-4.5, -200, -1, 4.5, 0, Math.min(6, zp - 0.4)), mBox(-4.5, -rp - 3, -1, 4.5, -rp + 0.01, zTop + 1));
+  /* canal del cable: sale por el lado del disco y va por el suelo del hueco hasta el centro (10 de ancho, 5 de hondo) */
+  const l = [mCyl(pd + 1, rp, rp, zp, 128), mBox(-5, -rp - 3, zp - LITO_CABLE, 5, 0, zTop + 1)];
+  if (bajo === 'hueco') l.push(mCyl(zp + 1, 22, 22, -1, 96), mBox(-5, -200, -1, 5, 0, Math.min(6, zp - LITO_CABLE - 0.01)), mBox(-5, -rp - 3, -1, 5, -rp + 0.01, zTop + 1));
   return l;
 }
 /* coloca las piezas en fila (x) separadas 10 mm, centradas en y */
@@ -552,7 +555,7 @@ function gLitoLampara(p) {
     let pie = K.meshSolid(K.lathe(prof, 0, 0, 160));
     const zp = z6 - PUCK.h - 0.4;
     pie = p.luz === 'vela' ? K.subtract(pie, ranuraDe(Rb, z6 - 3, z6 + 1), ...litoHuecoLed(z6, h, 'pie', p))
-      : K.subtract(pie, ranuraDe(Rb, z6 - 3, z6 + 1), ...litoHuecoLed(z6, h, 'pie', p), mCyl(zp + 2, 7, 7, -1, 48), mBox(-4.5, -Rf - 2, -1, 4.5, 0, 6), mBox(-4.5, -PUCK.d / 2 - 1, zp - 3, 4.5, 0, zp + 0.5));
+      : K.subtract(pie, ranuraDe(Rb, z6 - 3, z6 + 1), ...litoHuecoLed(z6, h, 'pie', p), mCyl(zp + 2, LITO_USB, LITO_USB, -1, 64), mBox(-5, -Rf - 2, -1, 5, 0, 6), mBox(-5, -PUCK.d / 2 - 1, zp - LITO_CABLE, 5, 0, zp + 0.5));
     out.push(LM('Pie', solid(pie), C.negro));
   } else {
     const base = K.subtract(mCyl(HB, RoB, RoB, 0, 160), ranuraDe(Rb, HB - 3, HB + 1), ...litoHuecoLed(HB, h, 'hueco', p));
@@ -574,7 +577,7 @@ function gLitoLampara(p) {
   litoFila(tmp); grupos.forEach((g, i) => { const d = [0, 1, 2].map(c => tmp[i].mesh.pos[c] - before[i][c]); for (const L of g) K.translateMesh(L.mesh, d[0], d[1], d[2]); });
   const nombre = { A: 'Lámpara de litofanía (tapa lisa)', B: 'Lámpara de litofanía con foto en la tapa', D: 'Lámpara cónica de litofanía con pie' }[tipo];
   const placas = [{ nombre: 'Pantalla', partes: ['Pantalla'], ajustes: LITO_LAM }, { nombre: tipo === 'D' ? 'Pie' : 'Base', partes: [tipo === 'D' ? 'Pie' : 'Base'] }, tipo === 'B' ? { nombre: 'Tapa con foto', partes: ['Tapa', 'Tapa: foto'], ajustes: LITO_LAM } : { nombre: 'Tapa', partes: ['Tapa'] }];
-  return { layers: out, placas, note: nombre + (p.luz === 'vela' ? ' para vela LED de té.' : ' para el kit de luz MH001.') + ' Cada pieza sale en su placa de Bambu. Imprime la pantalla de pie, en blanco, con relleno 100 %. ' + (tipo === 'D' ? 'El pie se imprime de pie; el cable baja por dentro (agujero de 14 mm) y sale por la ranura de abajo. ' : (p.luz === 'vela' ? 'La vela se saca empujando por el agujero de abajo. ' : 'El cable sale por la ranura de abajo de la base. ')) + 'La tapa se imprime boca abajo.' };
+  return { layers: out, placas, note: nombre + (p.luz === 'vela' ? ' para vela LED de té.' : ' para el kit de luz MH001.') + ' Cada pieza sale en su placa de Bambu. Imprime la pantalla de pie, en blanco, con relleno 100 %. ' + (tipo === 'D' ? 'El pie se imprime de pie; el cable baja por dentro (agujero de 20 mm, cabe el enchufe USB) y sale por la ranura de abajo. ' : (p.luz === 'vela' ? 'La vela se saca empujando por el agujero de abajo. ' : 'El cable sale por la ranura de abajo de la base. ')) + 'La tapa se imprime boca abajo.' };
 }
 /* string art */
 function gString(p, o = {}) {
