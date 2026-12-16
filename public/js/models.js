@@ -493,11 +493,11 @@ function litoFila(list, gap = 10) {
   list.forEach((L, i) => { const [a, b] = bb[i]; K.translateMesh(L.mesh, x - a[0], -(a[1] + b[1]) / 2, -a[2]); x += b[0] - a[0] + gap; });
   return list;
 }
-/* cubo con tira LED USB: cilindro hueco en el centro de la base para enrollar la tira en espiral, ranura en el suelo por la que
+/* tira LED USB: cilindro hueco en el centro de la base para enrollar la tira en espiral, ranura en el suelo por la que
    sube la tira desde abajo, pegada al cilindro, y canal por debajo de la base hasta el borde para el cable */
 const LITO_TIRA = { pared: 2.4, canal: 5 };
 function litoTira(p, a, HB, zT) {
-  const tw = +p.tiraAncho || 10, R = Math.min(Math.max(8, (+p.tiraD || 30) / 2), a - 8), e = LITO_TIRA.pared, cw = Math.max(10, tw + 2);
+  const tw = +p.tiraAncho || 10, R = Math.min(Math.max(8, (+p.tiraD || 30) / 2), a - 8, 30), e = LITO_TIRA.pared, cw = Math.max(10, tw + 2);
   const torre = K.subtract(mCyl(zT - HB + 1, R, R, HB - 1, 96), mCyl(zT - HB + 2, R - e, R - e, HB, 96));
   const huecos = [mBox(-(tw + 1) / 2, R - 0.6, -1, (tw + 1) / 2, R + 3, HB + 0.01),        /* ranura de la tira, pegada al cilindro */
     mBox(-cw / 2, R - 0.6, -1, cw / 2, 200, LITO_TIRA.canal)];                               /* canal del cable por debajo hasta el borde */
@@ -574,17 +574,27 @@ function gLitoLampara(p) {
   out.push(LM('Pantalla', pant, C.translucido));
   const ex = tipo === 'D' ? 0.2 : 0; const ranuraDe = (R, z0, z1) => mAro(z1 - z0, R - h - ex, R + eMax + h + ex, z0);
   const RoB = Rb + eMax + 3, RoT = Rt + eMax + 3;
+  /* tira LED: el cilindro acaba 3 mm por debajo de la tapa (la tapa entra 3 mm sobre la pantalla) */
+  const conTira = p.luz === 'tira', textoTira = t => ` para tira LED USB de 5 V y ${+p.tiraAncho || 10} mm de ancho (cilindro de ${Math.round(2 * t.R)} mm; para cubrirlo entero hacen falta unos ${t.largo} cm de tira).`;
+  let tiraI = null;
   /* base / pie */
   if (tipo === 'D') {
     const Rf = Math.max(40, RoB * 0.75), rs = 15; const z1 = 8 + (Rf - 3 - rs), z2 = z1 + 8, z3 = z2 + 22, z4 = z3 + 6, z5 = z4 + (RoB - rs), z6 = z5 + HB;
     const prof = [[0, 0], [Rf, 0], [Rf, 5], [Rf - 3, 8], [rs, z1], [rs, z2], [rs + 7, z2 + 7], [rs + 7, z2 + 15], [rs, z3], [rs, z4], [RoB, z5], [RoB, z6], [0, z6]];
     let pie = K.meshSolid(K.lathe(prof, 0, 0, 160));
     const zp = z6 - PUCK.h - 0.4;
-    pie = p.luz === 'vela' ? K.subtract(pie, ranuraDe(Rb, z6 - 3, z6 + 1), ...litoHuecoLed(z6, h, 'pie', p))
+    if (conTira) {
+      /* la tira sube por el agujero del pie hasta dentro del cilindro y sale por una ventana de abajo del cilindro */
+      tiraI = litoTira(p, Rt, z6, z6 + H - 1); const tw = +p.tiraAncho || 10, R = tiraI.R;
+      pie = K.subtract(K.union([pie, tiraI.torre]), ranuraDe(Rb, z6 - 3, z6 + 1), mCyl(z6 + 2, LITO_USB, LITO_USB, -1, 64), mCyl(4, R - LITO_TIRA.pared, R - LITO_TIRA.pared, z6 - 1.5, 96),
+        mBox(-(tw + 1) / 2, 0, z6 + 1, (tw + 1) / 2, R + 1, z6 + 2 + Math.max(6, tw)), mBox(-5, -Rf - 2, -1, 5, 0, 6));
+    } else pie = p.luz === 'vela' ? K.subtract(pie, ranuraDe(Rb, z6 - 3, z6 + 1), ...litoHuecoLed(z6, h, 'pie', p))
       : K.subtract(pie, ranuraDe(Rb, z6 - 3, z6 + 1), ...litoHuecoLed(z6, h, 'pie', p), mCyl(zp + 2, LITO_USB, LITO_USB, -1, 64), mBox(-5, -Rf - 2, -1, 5, 0, 6), mBox(-5, -PUCK.d / 2 - 1, zp - LITO_CABLE, 5, 0, zp + 0.5));
     out.push(LM('Pie', solid(pie), C.negro));
   } else {
-    const base = K.subtract(mCyl(HB, RoB, RoB, 0, 160), ranuraDe(Rb, HB - 3, HB + 1), ...litoHuecoLed(HB, h, 'hueco', p));
+    if (conTira) tiraI = litoTira(p, Rb, HB, HB + H - 1);
+    const base = conTira ? K.subtract(K.union([mCyl(HB, RoB, RoB, 0, 160), tiraI.torre]), ranuraDe(Rb, HB - 3, HB + 1), ...tiraI.huecos)
+      : K.subtract(mCyl(HB, RoB, RoB, 0, 160), ranuraDe(Rb, HB - 3, HB + 1), ...litoHuecoLed(HB, h, 'hueco', p));
     out.push(LM('Base', solid(base), C.negro));
   }
   /* tapa (boca abajo: la cara de fuera sobre la cama) */
@@ -603,7 +613,10 @@ function gLitoLampara(p) {
   litoFila(tmp); grupos.forEach((g, i) => { const d = [0, 1, 2].map(c => tmp[i].mesh.pos[c] - before[i][c]); for (const L of g) K.translateMesh(L.mesh, d[0], d[1], d[2]); });
   const nombre = { A: 'Lámpara de litofanía (tapa lisa)', B: 'Lámpara de litofanía con foto en la tapa', D: 'Lámpara cónica de litofanía con pie' }[tipo];
   const placas = [{ nombre: 'Pantalla', partes: ['Pantalla'], ajustes: LITO_LAM }, { nombre: tipo === 'D' ? 'Pie' : 'Base', partes: [tipo === 'D' ? 'Pie' : 'Base'] }, tipo === 'B' ? { nombre: 'Tapa con foto', partes: ['Tapa', 'Tapa: foto'], ajustes: LITO_LAM } : { nombre: 'Tapa', partes: ['Tapa'] }];
-  return { layers: out, placas, note: nombre + (p.luz === 'vela' ? ' para vela LED de té.' : p.luz === 'tira' ? ' para el kit de luz MH001 (la tira LED en espiral solo está en el cubo C).' : ' para el kit de luz MH001.') + ' Cada pieza sale en su placa de Bambu. Imprime la pantalla de pie, en blanco, con relleno 100 %. ' + (tipo === 'D' ? 'El pie se imprime de pie; el cable baja por dentro (agujero de 20 mm, cabe el enchufe USB) y sale por la ranura de abajo. ' : (p.luz === 'vela' ? 'La vela se saca empujando por el agujero de abajo. ' : 'El cable sale por la ranura de abajo de la base. ')) + 'La tapa se imprime boca abajo.' };
+  return { layers: out, placas, note: nombre + (conTira ? textoTira(tiraI) : p.luz === 'vela' ? ' para vela LED de té.' : ' para el kit de luz MH001.') + ' Cada pieza sale en su placa de Bambu. Imprime la pantalla de pie, en blanco, con relleno 100 %. '
+    + (conTira ? (tipo === 'D' ? 'El pie se imprime de pie. Mete la tira por el agujero de debajo del pie hasta dentro del cilindro, sácala por la ventana de abajo del cilindro y enróllala en espiral hacia arriba (con su adhesivo); sujeta el final con una brida o una pinza. El cable sale por la ranura de abajo del pie. '
+      : 'Mete la tira desde abajo por la ranura que hay junto al cilindro, enróllala en espiral hacia arriba (con su adhesivo) y sujeta el final con una brida o una pinza; el cable va por el canal de debajo de la base y sale por un lado. ') + (tipo === 'B' ? 'La foto de la tapa recibe menos luz que con el disco LED, porque la tira alumbra hacia los lados. ' : '')
+      : tipo === 'D' ? 'El pie se imprime de pie; el cable baja por dentro (agujero de 20 mm, cabe el enchufe USB) y sale por la ranura de abajo. ' : (p.luz === 'vela' ? 'La vela se saca empujando por el agujero de abajo. ' : 'El cable sale por la ranura de abajo de la base. ')) + 'La tapa se imprime boca abajo.' };
 }
 /* string art */
 function gString(p, o = {}) {
@@ -1604,13 +1617,13 @@ M('medallon', 'Medallón con nombre', 'Placa con forma, icono y texto.', PLACA({
 M('litofania', 'Litofanía', 'Foto que se ve al trasluz.', [img('img', 'Foto', 'foto', { hint: 'Foto o dibujo; lo blanco deja pasar la luz' }), num('ancho', 'Ancho', 100, 40, 180), num('eMin', 'Grosor mínimo', 0.8, 0.4, 2, 0.1), num('eMax', 'Grosor máximo', 3.2, 1.5, 6, 0.1), num('marco', 'Marco', 3, 0, 8), chk('invertir', 'Invertir', false)], p => gLitofania(p));
 const LITO_AJ = { eMax: 'eMax', eMin: 'eMin', precision: 'precision' };
 const reliPreset = v => Object.keys(LITO_REL).find(k => Object.keys(LITO_AJ).every(q => Math.abs(+v[q] - LITO_REL[k][q]) < 1e-6)) || 'personal';
-M('lamp-litofania', 'Lámpara de litofanía', 'Foto que se ve al encender: cilindro, cubo o cónica, con el kit de luz MH001, una vela LED de té o (en el cubo) una tira LED USB.', [
+M('lamp-litofania', 'Lámpara de litofanía', 'Foto que se ve al encender: cilindro, cubo o cónica, con el kit de luz MH001, una vela LED de té o una tira LED USB.', [
   sel('tipo', 'Tipo de lámpara', 'A', { A: 'A · Cilindro con tapa', B: 'B · Cilindro con foto en la tapa', C: 'C · Cubo de 4 caras', D: 'D · Cónica con pie' }),
   num('alto', 'Alto de la foto', 120, 60, 180, 5), num('ancho', 'Ancho (diámetro o lado)', 90, 80, 150, 1),
   sel('partes', 'Lienzo lateral', '1', { 1: 'Completo (una foto alrededor)', 2: '2 partes', 3: '3 partes', 4: '4 partes' }, { show: q => q.tipo !== 'C' }),
-  sel('luz', 'Luz', 'mh001', { mh001: 'Kit de luz MH001 (disco LED con USB)', vela: 'Vela LED de té (de pilas)', tira: 'Tira LED USB en espiral (solo cubo)' }),
-  sel('tiraAncho', 'Ancho de la tira LED', 10, { 5: '5 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm' }, { show: q => q.tipo === 'C' && q.luz === 'tira' }),
-  num('tiraD', 'Diámetro del cilindro de la tira', 30, 16, 60, 1, { show: q => q.tipo === 'C' && q.luz === 'tira' }),
+  sel('luz', 'Luz', 'mh001', { mh001: 'Kit de luz MH001 (disco LED con USB)', vela: 'Vela LED de té (de pilas)', tira: 'Tira LED USB en espiral' }),
+  sel('tiraAncho', 'Ancho de la tira LED', 10, { 5: '5 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm' }, { show: q => q.luz === 'tira' }),
+  num('tiraD', 'Diámetro del cilindro de la tira', 30, 16, 60, 1, { show: q => q.luz === 'tira' }),
   num('velaD', 'Diámetro de la vela', 38, 30, 45, 0.5, { show: q => q.luz === 'vela' }),
   chk('imanes', 'Imanes en la tapa (cubo)', false, { show: q => q.tipo === 'C' && q.luz !== 'tira' }),
   num('imanD', 'Diámetro del imán', 6, 2, 10, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }), num('imanH', 'Alto del imán', 2, 1, 5, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }),
