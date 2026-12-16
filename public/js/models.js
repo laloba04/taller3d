@@ -507,12 +507,13 @@ function litoTira(p, a, HB, zT) {
 function gLitoLampara(p) {
   if (!K.hasCSG()) throw new Error('Este modelo necesita el cálculo de sólidos (Manifold), que no se ha podido cargar. Recarga la página.');
   const { eMin, eMax, paso } = litoAjustes(p); p = { ...p, _eMin: eMin, _eMax: eMax, _paso: paso };
-  const h = +p.holgura || 0.2, tipo = p.tipo || 'A', H = +p.alto, hb = 4, Ht = H + 2 * hb, HB = 15;
+  const h = +p.holgura || 0.2, tipo = p.tipo || 'A', H = +p.alto, hb = 4, Ht = H + 2 * hb, HB = tipo === 'C' && p.luz === 'tira' ? 10 : 15;
   const solid = s => K.solidMesh(s); const out = [];
   if (tipo === 'C') {
     const a = p.ancho / 2 - eMax, T = a - 1, mg = 2.4;
     /* imanes: la parte de fuera de cada columna se ensancha para que quepa el imán con 0,8 mm de pared */
-    const imD = +p.imanD || 6, imH = +p.imanH || 2, po = p.imanes ? Math.max(4, imD + 2 * h + 1.6) : 4, Wq = 2 * (a + eMax + po + mg);
+    const conTira = p.luz === 'tira'; if (conTira) p = { ...p, imanes: false };
+    const imD = +p.imanD || 6, imH = +p.imanH || 2, po = p.imanes ? Math.max(4, imD + 2 * h + 1.6) : conTira ? 7 : 4, Wq = 2 * (a + eMax + po + mg);
     /* 4 caras */
     const nI = Math.max(2, Math.round(2 * (a - 4) / paso)), nJ = Math.max(2, Math.round(H / paso));
     for (let c = 0; c < 4; c++) {
@@ -532,17 +533,29 @@ function gLitoLampara(p) {
       return ux ? mBox(Math.min(ux * n0, ux * n1), t0, z0, Math.max(ux * n0, ux * n1), t1, z1) : mBox(t0, Math.min(uy * n0, uy * n1), z0, t1, Math.max(uy * n0, uy * n1), z1); }));
     const col = (z0, z1, ext = 0) => K.union([[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sy]) => { const q0 = a - 4 - ext, q1 = a + eMax + po + ext; return mBox(Math.min(sx * q0, sx * q1), Math.min(sy * q0, sy * q1), z0, Math.max(sx * q0, sx * q1), Math.max(sy * q0, sy * q1), z1); }));
     const zTop = HB + H + 4;
+    if (conTira) {
+      /* con tira LED, 2 piezas como en las fotos: base plana con el cilindro, y marco con las 4 columnas y la tapa en una pieza
+         (se imprime boca abajo). Las columnas acaban en un tetón que entra a presión en la base; las caras van en las ranuras. */
+      const tira = litoTira(p, a, HB, zTop - 7), Lh = 6, qc = a + eMax + (h + po) / 2, rT = 2.5;
+      const esq = (r, z0, z1) => K.union([[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sy]) => mCyl(z1 - z0, r, r, z0, 48, sx * qc, sy * qc)));
+      const base = K.subtract(K.union([losa(0, HB), tira.torre]), ranura(HB - 3, HB + 1), esq(rT + h / 4, HB - 5, HB + 1), ...tira.huecos);
+      let marco = K.union([col(HB, zTop), losa(zTop - 4, zTop - 4 + Lh), esq(rT, HB - 4.5, HB + 0.5)]);
+      marco = K.subtract(marco, ranura(HB - 1, zTop - 1));
+      marco = K.keep(K.keep(marco.rotate([180, 0, 0])).translate([0, 0, zTop - 4 + Lh]));
+      out.unshift(LM('Base con cilindro', solid(base), C.negro), LM('Marco con columnas', solid(marco), C.negro));
+      return { layers: litoFila(out), placas: [...[1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: ['Cara ' + c], ajustes: LITO_LAM })), { nombre: 'Base con cilindro', partes: ['Base con cilindro'] }, { nombre: 'Marco con columnas', partes: ['Marco con columnas'] }],
+        note: `Cubo de litofanía para tira LED USB de 5 V y ${+p.tiraAncho || 10} mm de ancho (cilindro de ${Math.round(2 * tira.R)} mm; para cubrirlo entero hacen falta unos ${tira.largo} cm de tira). Son 2 piezas negras (base con el cilindro y marco con las columnas, que se imprime boca abajo) y 4 caras. Cada pieza sale en su placa de Bambu. Imprime las caras de pie, en blanco, con relleno 100 % y borde de adherencia (brim). Monta: mete la tira desde abajo por la ranura que hay junto al cilindro, enróllala en espiral hacia arriba (con su adhesivo) y sujeta el final con una brida o una pinza; el cable va por el canal de debajo de la base y sale por un lado. Con el marco boca abajo, mete las 4 caras por las ranuras de las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y cierra apretando la base: los tetones de las columnas entran a presión en sus agujeros.` };
+    }
     /* la tapa apoya en las columnas con su hueco de 4 mm: el cilindro de la tira acaba 3 mm por debajo */
-    const tira = p.luz === 'tira' ? litoTira(p, a, HB, zTop - 7) : null;
-    let base = K.union([losa(0, HB), col(HB - 1, zTop), ...(tira ? [tira.torre] : [])]);
-    base = K.subtract(base, ranura(HB - 3, zTop + 1), ...(tira ? tira.huecos : litoHuecoLed(HB, h, 'hueco', p)));
+    let base = K.union([losa(0, HB), col(HB - 1, zTop)]);
+    base = K.subtract(base, ranura(HB - 3, zTop + 1), ...litoHuecoLed(HB, h, 'hueco', p));
     const Lh = p.imanes ? Math.max(6, 5 + imH + 0.2) : 6, zf = Lh - 4;
     /* hueco del imán en el centro de la parte de fuera de cada columna (arriba de la columna y en el fondo del hueco de la tapa) */
     const qc = a + eMax + (h + po) / 2, rI = (imD + h) / 2, iman = (z0, z1) => K.union([[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sy]) => mCyl(z1 - z0, rI, rI, z0, 48, sx * qc, sy * qc)));
     if (p.imanes) base = K.subtract(base, iman(zTop - imH - 0.2, zTop + 1));
     const tapa = K.subtract(losa(0, Lh), col(zf, Lh + 1, h), ranura(Lh - 3, Lh + 1), ...(p.imanes ? [iman(zf - imH - 0.2, zf + 0.5)] : []));
     out.unshift(LM('Base con columnas', solid(base), C.negro), LM('Tapa', solid(tapa), C.negro));
-    return { layers: litoFila(out), placas: [...[1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: ['Cara ' + c], ajustes: LITO_LAM })), { nombre: 'Base con columnas', partes: ['Base con columnas'] }, { nombre: 'Tapa', partes: ['Tapa'] }], note: 'Cubo de litofanía ' + (tira ? `para tira LED USB de 5 V y ${+p.tiraAncho || 10} mm de ancho (cilindro de ${Math.round(2 * tira.R)} mm; para cubrirlo entero hacen falta unos ${tira.largo} cm de tira). ` : p.luz === 'vela' ? 'para vela LED de té. ' : 'para el kit de luz MH001. ') + 'Cada pieza sale en su placa de Bambu. ' + (p.imanes ? `Lleva 8 imanes de ${p.imanD || 6} × ${p.imanH || 2} mm (4 en las columnas y 4 en la tapa): pégalos con una gota de pegamento y fíjate en que se atraigan antes de que seque. ` : '') + 'Imprime las caras de pie, en blanco, con relleno 100 % y borde de adherencia (brim). Monta: ' + (tira ? 'mete la tira desde abajo por la ranura que hay junto al cilindro, enróllala en espiral hacia arriba (con su adhesivo) y sujeta el final con una brida o una pinza; el cable va por el canal de debajo de la base y sale por un lado. Luego, ' : 'disco LED en la base, cable por la ranura, ') + 'caras deslizando por las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y la tapa encima.' };
+    return { layers: litoFila(out), placas: [...[1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: ['Cara ' + c], ajustes: LITO_LAM })), { nombre: 'Base con columnas', partes: ['Base con columnas'] }, { nombre: 'Tapa', partes: ['Tapa'] }], note: 'Cubo de litofanía ' + (p.luz === 'vela' ? 'para vela LED de té. ' : 'para el kit de luz MH001. ') + 'Cada pieza sale en su placa de Bambu. ' + (p.imanes ? `Lleva 8 imanes de ${p.imanD || 6} × ${p.imanH || 2} mm (4 en las columnas y 4 en la tapa): pégalos con una gota de pegamento y fíjate en que se atraigan antes de que seque. ` : '') + 'Imprime las caras de pie, en blanco, con relleno 100 % y borde de adherencia (brim). Monta: disco LED en la base, cable por la ranura, caras deslizando por las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y la tapa encima.' };
   }
   /* A, B, D: pantalla redonda o cónica */
   const N = Math.max(1, Math.min(4, +p.partes || 1)); const Rb = p.ancho / 2 - eMax; const Rt = tipo === 'D' ? Rb * 0.72 : Rb;
@@ -1599,8 +1612,8 @@ M('lamp-litofania', 'Lámpara de litofanía', 'Foto que se ve al encender: cilin
   sel('tiraAncho', 'Ancho de la tira LED', 10, { 5: '5 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm' }, { show: q => q.tipo === 'C' && q.luz === 'tira' }),
   num('tiraD', 'Diámetro del cilindro de la tira', 30, 16, 60, 1, { show: q => q.tipo === 'C' && q.luz === 'tira' }),
   num('velaD', 'Diámetro de la vela', 38, 30, 45, 0.5, { show: q => q.luz === 'vela' }),
-  chk('imanes', 'Imanes en la tapa (cubo)', false, { show: q => q.tipo === 'C' }),
-  num('imanD', 'Diámetro del imán', 6, 2, 10, 0.5, { show: q => q.tipo === 'C' && q.imanes }), num('imanH', 'Alto del imán', 2, 1, 5, 0.5, { show: q => q.tipo === 'C' && q.imanes }),
+  chk('imanes', 'Imanes en la tapa (cubo)', false, { show: q => q.tipo === 'C' && q.luz !== 'tira' }),
+  num('imanD', 'Diámetro del imán', 6, 2, 10, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }), num('imanH', 'Alto del imán', 2, 1, 5, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }),
   { k: 'capas', label: 'Capas de contenido', type: 'lienzo', nuevo: d => [{ t: 'img', seg: 0, auto: true, img: d('foto') }, { t: 'img', seg: 9, auto: true, img: d('foto') }] },
   sel('relieve', 'Ajustes de relieve', 'predet', { predet: 'Predeterminado · 3,2 / 0,8 / 0,3', estandar: 'Estándar · 2,2 / 0 / 0,3', fino: 'Fino · 2,4 / 0 / 0,3', extremo: 'Extremo · 3 / 0 / 0,2', personal: 'Personalizado' },
     { alCambiar: v => { if (LITO_REL[v.relieve]) Object.assign(v, LITO_REL[v.relieve]); return Object.keys(LITO_AJ); } }),

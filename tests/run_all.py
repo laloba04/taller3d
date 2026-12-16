@@ -98,7 +98,7 @@ def main():
         for r in extra:
             print('extra:', json.dumps(r, ensure_ascii=False)[:300])
             if r.get('error') or r.get('bad'): fails.append(('extra ' + r['id'], r))
-            elif r['id'] == 'lamp-litofania' and not ({'Pantalla', 'Base', 'Tapa'} <= set(r['parts']) or {'Cara 1', 'Cara 4', 'Base con columnas', 'Tapa'} <= set(r['parts']) or {'Pantalla', 'Pie', 'Tapa'} <= set(r['parts'])): fails.append(('extra lamp-litofania piezas', r))
+            elif r['id'] == 'lamp-litofania' and not ({'Pantalla', 'Base', 'Tapa'} <= set(r['parts']) or {'Cara 1', 'Cara 4', 'Base con columnas', 'Tapa'} <= set(r['parts']) or {'Pantalla', 'Pie', 'Tapa'} <= set(r['parts']) or {'Cara 1', 'Cara 4', 'Base con cilindro', 'Marco con columnas'} <= set(r['parts'])): fails.append(('extra lamp-litofania piezas', r))
             elif r['id'].startswith('pet-') and 'Texto de atrás' not in ' '.join(r['parts']): fails.append(('extra ' + r['id'] + ' sin texto de atrás', r))
         if a.shots:
             for mid in ['abre-gen', 'abre-nfc', 'll-abrelatas']:
