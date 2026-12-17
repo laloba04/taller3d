@@ -513,7 +513,7 @@ function gLitoLampara(p) {
     const a = p.ancho / 2 - eMax, T = a - 1, mg = 2.4;
     /* imanes: la parte de fuera de cada columna se ensancha para que quepa el imán con 0,8 mm de pared */
     const conTira = p.luz === 'tira'; if (conTira) p = { ...p, imanes: false };
-    const imD = +p.imanD || 6, imH = +p.imanH || 2, po = p.imanes ? Math.max(4, imD + 2 * h + 1.6) : conTira ? 7 : 4, Wq = 2 * (a + eMax + po + mg);
+    const imD = +p.imanD || 8, imH = +p.imanH || 2, po = p.imanes ? Math.max(4, imD + 2 * h + 1.6) : conTira ? 7 : 4, Wq = 2 * (a + eMax + po + mg);
     /* 4 caras */
     const nI = Math.max(2, Math.round(2 * (a - 4) / paso)), nJ = Math.max(2, Math.round(H / paso));
     for (let c = 0; c < 4; c++) {
@@ -1626,7 +1626,7 @@ M('lamp-litofania', 'Lámpara de litofanía', 'Foto que se ve al encender: cilin
   num('tiraD', 'Diámetro del cilindro de la tira', 30, 16, 60, 1, { show: q => q.luz === 'tira' }),
   num('velaD', 'Diámetro de la vela', 38, 30, 45, 0.5, { show: q => q.luz === 'vela' }),
   chk('imanes', 'Imanes en la tapa (cubo)', false, { show: q => q.tipo === 'C' && q.luz !== 'tira' }),
-  num('imanD', 'Diámetro del imán', 6, 2, 10, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }), num('imanH', 'Alto del imán', 2, 1, 5, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }),
+  num('imanD', 'Diámetro del imán', 8, 2, 10, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }), num('imanH', 'Alto del imán', 2, 1, 5, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }),
   { k: 'capas', label: 'Capas de contenido', type: 'lienzo', nuevo: d => [{ t: 'img', seg: 0, auto: true, img: d('foto') }, { t: 'img', seg: 9, auto: true, img: d('foto') }] },
   sel('relieve', 'Ajustes de relieve', 'predet', { predet: 'Predeterminado · 3,2 / 0,8 / 0,3', estandar: 'Estándar · 2,2 / 0 / 0,3', fino: 'Fino · 2,4 / 0 / 0,3', extremo: 'Extremo · 3 / 0 / 0,2', personal: 'Personalizado' },
     { alCambiar: v => { if (LITO_REL[v.relieve]) Object.assign(v, LITO_REL[v.relieve]); return Object.keys(LITO_AJ); } }),
