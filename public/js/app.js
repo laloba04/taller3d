@@ -183,10 +183,10 @@ function buildForm(m) {
     }
     f.append(box);
   }
-  refreshVisibility(m);
+  refreshVisibility(m); pintaMedidas(m); histo(m); apunta(m);
 }
 function syncField(m, k) { const p = m.params.find(q => q.k === k), b = $('#params').querySelector(`[data-k="${k}"]`); if (!p || !b) return; const x = vals(m)[k];
-  b.querySelectorAll('select, input[type=range], input[type=number], input[type=text]').forEach(i => { i.value = String(x); }); }
+  b.querySelectorAll('select, input[type=range], input[type=number], input[type=text]').forEach(i => { i.value = String(x); }); b.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = !!x; }); }
 const lienzos = new Set(); function refreshLienzos() { for (const f of lienzos) f(); }
 function refreshVisibility(m) { const v = vals(m); for (const p of m.params) { if (!p.show) continue; const b = $('#params').querySelector(`[data-k="${p.k}"]`); if (b) b.classList.toggle('hidden', !p.show(v)); } }
 
@@ -194,7 +194,7 @@ function refreshVisibility(m) { const v = vals(m); for (const p of m.params) { i
    Arrastrar mueve la capa, la rueda la amplía, y los controles de abajo giran, ordenan y borran.
    Las posiciones van en mm desde el centro de la parte, así no cambian al tocar el alto o el ancho. */
 function lienzoEditor(m, p, v) {
-  const L = CAT.LITO; let seg = 0, sel = 0, cajas = [], drag = null;
+  const L = CAT.LITO; let seg = 0, sel = 0, cajas = [], drag = null, bibAbierta = false, bibRelleno = true;
   const capas = () => v[p.k] || (v[p.k] = []);
   const segBar = el('div', { class: 'chips lz-segs' }), cv = el('canvas', { class: 'lz-cv' }), ctl = el('div', { class: 'lz-ctl' });
   const hint = el('small', { class: 'pista' }, 'Arrastra para colocar y usa la rueda (o «Escala») para acercar. Lo oscuro sale más grueso y se ve más oscuro con la luz.');
@@ -213,7 +213,7 @@ function lienzoEditor(m, p, v) {
     const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
     cajas = L.pinta(x, capas(), seg, 0, 0, cv.width, cv.height, d.w, d.h, 1200);
     const k = cv.width / d.w, l = capas()[sel];
-    if (seg === TAPA) { const r = cv.width / 2; x.save(); x.fillStyle = 'rgba(40,40,60,.55)'; x.beginPath(); x.rect(0, 0, cv.width, cv.height); x.arc(r, r, r, 0, 2 * Math.PI, true); x.fill('evenodd'); x.restore(); }
+    if (seg === TAPA || d0.redonda) { const r = cv.width / 2; x.save(); x.fillStyle = 'rgba(40,40,60,.55)'; x.beginPath(); x.rect(0, 0, cv.width, cv.height); x.arc(r, r, r, 0, 2 * Math.PI, true); x.fill('evenodd'); x.restore(); }
     if (l && (l.seg || 0) === seg) { const c = cajas.find(c => c.i === sel); if (c) { const lx = l.auto ? 0 : +l.cx || 0, ly = l.auto ? 0 : +l.cy || 0;
       x.save(); x.translate((d.w / 2 + lx) * k, (d.h / 2 + ly) * k); x.rotate((+l.rot || 0) * Math.PI / 180); x.strokeStyle = '#1f7a6d'; x.lineWidth = 2 * dpr; x.setLineDash([6 * dpr, 4 * dpr]); x.strokeRect(-c.w / 2 * k, -c.h / 2 * k, c.w * k, c.h * k); x.restore(); } }
     segBar.innerHTML = ''; const tabs = []; if (d0.n > 1) for (let i = 0; i < d0.n; i++) tabs.push([i, d0.nombre + ' ' + (i + 1)]); else tabs.push([0, 'Alrededor']); if (d0.tapa) tabs.push([TAPA, 'Tapa']);
@@ -223,7 +223,13 @@ function lienzoEditor(m, p, v) {
   function controles() {
     ctl.innerHTML = ''; const l = capas()[sel]; const d = dims();
     const add = el('div', { class: 'btnrow lz-add' }, el('label', { class: 'chip' }, '+ Imagen', inpImg), (() => { const b = el('button', { type: 'button', class: 'chip' }, '+ Texto'); b.addEventListener('click', () => { capas().push({ t: 'txt', seg, texto: 'Texto', fuente: 'fredoka', tam: Math.round(d.h / 10), cx: 0, cy: Math.round(d.h * 0.3), rot: 0 }); sel = capas().length - 1; changed(); }); return b; })());
-    ctl.append(add);
+    const b0 = (t, fn, title) => { const b = el('button', { type: 'button', class: 'chip', title: title || t }, t); b.addEventListener('click', fn); return b; };
+    add.append(b0('+ Hueco', hueco, 'Un recuadro para poner la foto más tarde'), b0('PNG', exportaPng, 'Guarda este dibujo como imagen PNG'));
+    const bib = el('details', { class: 'lz-bib' }, el('summary', {}, '+ Dibujo de la biblioteca')); bib.open = bibAbierta; let relleno = bibRelleno;
+    const pon = () => { bib.querySelectorAll('div').forEach(n => n.remove()); const g = el('div', { class: 'lz-dibujos' }); for (const [k, n] of Object.entries(K.SHAPES)) { const b = el('button', { type: 'button', title: n }); const c = dibujo(k, 72, relleno); b.append(c); b.addEventListener('click', () => { const d = dims(); mete({ t: 'img', nombre: n, img: dibujo(k, 900, relleno), auto: false, w: Math.min(d.w, d.h) * 0.4 }); }); g.append(b); }
+      const t = el('button', { type: 'button', class: 'ghost' }, relleno ? 'Ver solo el contorno' : 'Ver rellenos'); t.addEventListener('click', () => { relleno = bibRelleno = !relleno; pon(); }); bib.append(el('div', { class: 'btnrow' }, t), g); };
+    bib.addEventListener('toggle', () => { bibAbierta = bib.open; if (bib.open && !bib.querySelector('.lz-dibujos')) pon(); }); if (bib.open) pon();
+    ctl.append(add, bib, listaCapas());
     if (!l || (l.seg || 0) !== seg) { ctl.append(el('small', { class: 'pista' }, capas().some(c => (c.seg || 0) === seg) ? 'Toca una capa en el dibujo para editarla.' : 'Esta parte está vacía: sale lisa y deja pasar la luz.')); return; }
     const fila = (label, input) => el('div', { class: 'lz-row' }, el('span', {}, label), input);
     const rango = (min, max, step, val, fn) => { const r = el('input', { type: 'range', min, max, step, value: val }); r.addEventListener('input', () => { fn(+r.value); draw(); }); r.addEventListener('change', () => schedule()); return r; };
@@ -239,11 +245,14 @@ function lienzoEditor(m, p, v) {
       /* recorte: cuánto se quita de cada lado de la imagen (en %); la capa conserva su ancho y su posición */
       const rc = el('details', { class: 'lz-rec' }, el('summary', {}, 'Recortar imagen'));
       const r0 = () => l.recorte || (l.recorte = [0, 0, 1, 1]);
-      const lado = (txt, i, fin) => fila(txt, rango(0, 45, 1, Math.round((fin ? 1 - r0()[i] : r0()[i]) * 100), x => { const r = r0(); r[i] = fin ? 1 - x / 100 : x / 100; }));
+      const lado = (txt, i, fin) => fila(txt, rango(0, 45, 1, Math.round((fin ? 1 - L.recorte(l)[i] : L.recorte(l)[i]) * 100), x => { const r = r0(); r[i] = fin ? 1 - x / 100 : x / 100; }));
       rc.append(lado('Izquierda', 0, false), lado('Derecha', 2, true), lado('Arriba', 1, false), lado('Abajo', 3, true), (() => { const b = el('button', { type: 'button', class: 'ghost' }, 'Quitar recorte'); b.addEventListener('click', () => { delete l.recorte; changed(); controles(); }); return b; })());
-      if (l.recorte) rc.open = true; ctl.append(rc);
+      if (l.recorte && L.recorte(l).some((q, i) => Math.abs(q - (i > 1 ? 1 : 0)) > 0.005)) rc.open = true; ctl.append(rc);
     }
     ctl.append(fila('Giro', rango(-180, 180, 1, +l.rot || 0, x => { fija(l); l.rot = x; })));
+    if (l.hueco) ctl.append(el('small', { class: 'pista' }, 'Este hueco no se imprime. Pulsa «Cambiar imagen» para poner la foto.'));
+    const al = el('div', { class: 'lz-alin' }); for (const [ay, ny] of [[-1, 'arriba'], [0, 'en medio'], [1, 'abajo']]) for (const [ax, nx] of [[-1, 'a la izquierda'], [0, 'en el centro'], [1, 'a la derecha']]) { const b = el('button', { type: 'button', title: 'Alinear ' + ny + ' ' + nx, 'aria-label': 'Alinear ' + ny + ' ' + nx }, ['↖↑↗', '←•→', '↙↓↘'][ay + 1][ax + 1]); b.addEventListener('click', () => alinea(ax, ay)); al.append(b); }
+    ctl.append(fila('Alinear', al));
     const bt = (txt, fn, title) => { const b = el('button', { type: 'button', class: 'ghost', title: title || txt }, txt); b.addEventListener('click', () => { fn(); changed(); }); return b; };
     ctl.append(el('div', { class: 'btnrow lz-acc' },
       bt('Restablecer posición', () => { if (l.t === 'img') { l.auto = true; delete l.w; l.cx = 0; l.cy = 0; l.rot = 0; } else { l.cx = 0; l.cy = 0; l.rot = 0; } }),
@@ -252,7 +261,26 @@ function lienzoEditor(m, p, v) {
       bt('Borrar', () => { capas().splice(sel, 1); sel = capas().findIndex(c => (c.seg || 0) === seg); })));
   }
   leeImg(inpImg, im => { const d = dims(); const w = Math.min(d.w / im.width, d.h / im.height) * im.width * 0.8; capas().push({ t: 'img', seg, img: im, auto: false, w, cx: 0, cy: 0, rot: 0 }); sel = capas().length - 1; changed(); });
-  leeImg(inpCambia, im => { const l = capas()[sel]; if (l && l.t === 'img') { l.img = im; changed(); } });
+  leeImg(inpCambia, im => { const l = capas()[sel]; if (l && l.t === 'img') { ponFoto(l, im); changed(); } });
+  /* en un hueco, la foto se recorta por el centro para llenar el recuadro sin deformarse */
+  function ponFoto(l, im) { if (l.hueco) { const q = l.img.width / l.img.height, r = im.width / im.height; l.recorte = r > q ? [(1 - q / r) / 2, 0, (1 + q / r) / 2, 1] : [0, (1 - r / q) / 2, 1, (1 + r / q) / 2]; delete l.hueco; } l.img = im; }
+  function mete(l) { capas().push({ seg, cx: 0, cy: 0, rot: 0, ...l }); sel = capas().length - 1; changed(); }
+  /* biblioteca: dibujos propios de Taller 3D (las siluetas de la web) */
+  function dibujo(k, px, relleno) { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'), m = px * 0.88; x.fillStyle = x.strokeStyle = '#111'; x.lineJoin = 'round'; x.beginPath(); K.shapePath(x, k, px / 2, px / 2, k === 'pez' || k === 'hueso' ? m : m * 0.86, k === 'pez' || k === 'hueso' ? m * 0.55 : m); if (relleno) x.fill(); else { x.lineWidth = px * 0.07; x.stroke(); x.globalCompositeOperation = 'destination-out'; x.fill(); } return c; }
+  function hueco() { const d = dims(), c = document.createElement('canvas'), w = d.w * 0.6, h = d.h * 0.7, k = 600 / Math.max(w, h); c.width = Math.round(w * k); c.height = Math.round(h * k); const x = c.getContext('2d'); x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = '#888'; x.lineWidth = 8; x.setLineDash([28, 18]); x.strokeRect(6, 6, c.width - 12, c.height - 12); x.setLineDash([]); x.fillStyle = '#555'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `bold ${Math.min(c.width / 6, c.height / 3)}px sans-serif`; x.fillText('Tu foto', c.width / 2, c.height / 2); mete({ t: 'img', img: c, auto: false, w, hueco: true }); }
+  async function exportaPng() { const d = dims(), W = Math.min(4000, Math.round(d.w * 12)), c = document.createElement('canvas'); c.width = W; c.height = Math.max(1, Math.round(W * d.h / d.w)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); L.pinta(x, capas().filter(l => !l.hueco), seg, 0, 0, c.width, c.height, d.w, d.h, 4000);
+    c.toBlob(async b => { $('#dl-msg').textContent = await saveFile(m.id + (seg === TAPA ? '-tapa' : L.segs(v).n > 1 ? '-parte-' + (seg + 1) : '') + '.png', b); }, 'image/png'); }
+  /* tamaño en mm que ocupa la capa ya girada, para alinearla al borde */
+  function alinea(ax, ay) { const l = capas()[sel], c = cajas.find(c => c.i === sel), d = dims(); if (!l || !c) return; fija(l); const a = (+l.rot || 0) * Math.PI / 180, w = Math.abs(c.w * Math.cos(a)) + Math.abs(c.h * Math.sin(a)), h = Math.abs(c.w * Math.sin(a)) + Math.abs(c.h * Math.cos(a)); l.cx = Math.round(ax * (d.w - w) / 2 * 10) / 10; l.cy = Math.round(ay * (d.h - h) / 2 * 10) / 10; changed(); }
+  /* lista de capas de esta parte (la de arriba, delante): se arrastra para ordenarlas */
+  function listaCapas() { const a = capas(), ids = a.map((l, i) => i).filter(i => (a[i].seg || 0) === seg).reverse(); if (!ids.length) return ''; const ul = el('div', { class: 'lz-lista' });
+    for (const i of ids) { const l = a[i], f = el('div', { class: 'lz-capa' + (i === sel ? ' on' : ''), 'data-i': i }, el('b', { title: 'Arrastra para ordenar' }, '⠿'), el('span', {}, l.t === 'txt' ? 'Texto: ' + (l.texto || '') : l.hueco ? 'Hueco para foto' : l.nombre || 'Imagen')); let y0 = 0, mov = false;
+      f.addEventListener('pointerdown', e => { y0 = e.clientY; mov = false; f.setPointerCapture(e.pointerId); });
+      const bajo = e => { const o = document.elementFromPoint(e.clientX, e.clientY), r = o && o.closest('.lz-capa'); return r && ul.contains(r) ? r : null; };
+      f.addEventListener('pointermove', e => { if (!f.hasPointerCapture(e.pointerId)) return; if (Math.abs(e.clientY - y0) > 5) mov = true; ul.querySelectorAll('.lz-capa').forEach(r => r.classList.toggle('sobre', mov && r === bajo(e) && r !== f)); });
+      f.addEventListener('pointerup', e => { const r = mov && bajo(e); if (r && r !== f) { const j = +r.dataset.i, [q] = a.splice(i, 1); a.splice(j, 0, q); sel = j; changed(); } else { sel = i; draw(); } });
+      ul.append(f); }
+    return ul; }
   /* tocar: elige la capa de arriba que está bajo el dedo y la arrastra */
   const mm = e => { const r = cv.getBoundingClientRect(), d = dims(); return [(e.clientX - r.left) / r.width * d.w - d.w / 2, (e.clientY - r.top) / r.height * d.h - d.h / 2]; };
   const dentro = (l, c, [px, py]) => { const lx = l.auto ? 0 : +l.cx || 0, ly = l.auto ? 0 : +l.cy || 0, a = -(+l.rot || 0) * Math.PI / 180, dx = px - lx, dy = py - ly; const u = dx * Math.cos(a) - dy * Math.sin(a), w = dx * Math.sin(a) + dy * Math.cos(a); return Math.abs(u) <= c.w / 2 && Math.abs(w) <= c.h / 2; };
@@ -267,9 +295,32 @@ function lienzoEditor(m, p, v) {
   return box;
 }
 
+/* ---------- deshacer y rehacer ----------
+   Copias de los valores del modelo (las imágenes van por referencia). Los cambios seguidos en menos de medio segundo cuentan como uno. */
+const historia = {}; let apTimer = null; const imgIds = new WeakMap(); let imgSeq = 0;
+const huellaV = v => JSON.stringify(v, (k, x) => { if (esImg(x)) { if (!imgIds.has(x)) imgIds.set(x, ++imgSeq); return 'img' + imgIds.get(x); } return x; });
+const copiaV = x => esImg(x) ? x : Array.isArray(x) ? x.map(copiaV) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, copiaV(y)])) : x;
+function histo(m) { const h = historia[m.id] || (historia[m.id] = { pila: [], i: -1 }); if (h.i < 0) { h.pila = [copiaV(vals(m))]; h.i = 0; } $('#btn-deshacer').disabled = h.i <= 0; $('#btn-rehacer').disabled = h.i >= h.pila.length - 1; return h; }
+function apuntaYa(m) { clearTimeout(apTimer); apTimer = null; const h = histo(m), v = vals(m); if (huellaV(h.pila[h.i]) !== huellaV(v)) { h.pila.length = h.i + 1; h.pila.push(copiaV(v)); if (h.pila.length > 60) h.pila.shift(); h.i = h.pila.length - 1; } histo(m); }
+function apunta(m) { clearTimeout(apTimer); apTimer = setTimeout(() => apuntaYa(m), 450); }
+function mueveHisto(d) { const m = state.model; if (!m) return; if (apTimer) apuntaYa(m); const h = histo(m), i = h.i + d; if (i < 0 || i >= h.pila.length) return; h.i = i; state.values[m.id] = copiaV(h.pila[i]); buildForm(m); clearTimeout(timer); timer = setTimeout(regenerate, 280); }
+
+/* ---------- medidas propias: guarda con nombre los números y opciones de un modelo (sin fotos ni textos) en este navegador ---------- */
+const leeMedidas = () => { try { return JSON.parse(localStorage.getItem('t3d-medidas') || '{}'); } catch (e) { return {}; } };
+function pintaMedidas(m) {
+  const box = $('#medidas'); box.innerHTML = ''; const todas = leeMedidas(), mias = todas[m.id] || {}, noms = Object.keys(mias).sort();
+  const guarda = () => { todas[m.id] = mias; try { localStorage.setItem('t3d-medidas', JSON.stringify(todas)); return true; } catch (e) { showErr('Este navegador no deja guardar las medidas.'); return false; } };
+  const lista = el('select', {}, el('option', { value: '' }, noms.length ? 'Elige unas medidas guardadas…' : 'Todavía no has guardado ninguna')); for (const n of noms) lista.append(el('option', { value: n }, n));
+  const nombre = el('input', { type: 'text', placeholder: 'Nombre, p. ej. «Bola de Aurora»', maxlength: 40 }); const b = (t, fn) => { const x = el('button', { type: 'button', class: 'ghost' }, t); x.addEventListener('click', fn); return x; };
+  const abierto = box.open;
+  box.append(el('summary', {}, 'Mis medidas'), el('div', { class: 'btnrow' }, lista, b('Usar', () => { const e = mias[lista.value]; if (!e) return; const v = vals(m); for (const p of m.params) if (p.k in e) v[p.k] = e[p.k]; delete v._forma; if (e._forma) v._forma = true; buildForm(m); schedule(); }), b('Borrar', () => { if (!mias[lista.value]) return; delete mias[lista.value]; if (guarda()) pintaMedidas(m); })),
+    el('div', { class: 'btnrow' }, nombre, b('Guardar estas medidas', () => { const n = nombre.value.trim(); if (!n) { nombre.focus(); return; } const v = vals(m), e = {}; for (const p of m.params) if (['num', 'sel', 'chk'].includes(p.type)) e[p.k] = v[p.k]; if (v._forma) e._forma = true; mias[n] = e; if (guarda()) pintaMedidas(m); })));
+  box.open = abierto;
+}
+
 /* ---------- generación ---------- */
 let timer = null, running = false, again = false;
-function schedule() { clearTimeout(timer); timer = setTimeout(regenerate, 280); }
+function schedule() { if (state.model) apunta(state.model); clearTimeout(timer); timer = setTimeout(regenerate, 280); }
 /* una generación a la vez; si cambias algo mientras calcula, al terminar se repite con lo último */
 async function regenerate() {
   const m = state.model; if (!m) return;
@@ -282,7 +333,7 @@ async function regenerate() {
       const cols = state.colors[m.id] || (state.colors[m.id] = {});
       res.parts.forEach(p => { if (cols[p.name]) p.color = cols[p.name]; });
       const hayLuz = res.parts.some(p => p.mesh.luz); if (!hayLuz && state.encendida) { state.encendida = false; $('#btn-luz').classList.remove('on'); $('#viewer').classList.remove('noche'); }
-      $('#btn-luz').classList.toggle('hidden', !hayLuz);
+      $('#btn-luz').classList.toggle('hidden', !hayLuz); $('#btn-frente').classList.toggle('hidden', !hayLuz);
       state.result = res; showMeshes(res.parts); renderLayers(res.parts);
       const imp = $('#dl-impresora'); imp.classList.toggle('hidden', !res.placas); if (res.placas) { try { imp.querySelector('select').value = localStorage.getItem('t3d-impresora') || 'A1'; } catch (e) { } }
       const note = [m.note, res.note].filter(Boolean).join(' '); $('#m-note').textContent = note; $('#m-note').classList.toggle('hidden', !note);
@@ -323,7 +374,7 @@ function initViewer() {
   group = new THREE.Group(); scene.add(group);
   controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
   new ResizeObserver(resize).observe(box); resize();
-  $('#btn-top').onclick = () => fit(true); $('#btn-iso').onclick = () => fit(false); $('#btn-atras').onclick = () => fit('atras');
+  $('#btn-top').onclick = () => fit(true); $('#btn-iso').onclick = () => fit(false); $('#btn-atras').onclick = () => fit('atras'); $('#btn-frente').onclick = () => fit('frente');
   $('#btn-mover').onclick = () => setMover(!mover);
   $('#btn-luz').onclick = () => { state.encendida = !state.encendida; $('#btn-luz').classList.toggle('on', state.encendida); $('#viewer').classList.toggle('noche', state.encendida); grid.visible = !state.encendida; if (state.result) showMeshes(state.result.parts); };
   $('#btn-recolocar').onclick = () => { const k = state.model && state.model.id; if (k) delete state.offsets[k]; aplicarOffsets(); };
@@ -381,6 +432,10 @@ function showMeshes(parts) {
   if (state.refit) { fit(false); state.refit = false; }
 }
 function fit(top) {
+  if (top === 'frente' && meshes[0]) { /* de frente a la primera foto: 'frente' dice hacia qué lado mira la pieza */
+    const f = state.result && state.result.frente; if (f === 'arriba') return fit(true);
+    const redonda = typeof f === 'number', b = new THREE.Box3().setFromObject(redonda ? meshes[0] : group), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), a = redonda ? f : -Math.PI / 2;
+    const d = Math.max(s.z, redonda ? s.x : s.x / Math.max(0.5, camera.aspect), 20) / Math.tan(camera.fov * Math.PI / 360) * 0.7 + s.y / 2; camera.position.set(c.x + d * Math.cos(a), c.y + d * Math.sin(a), c.z + d * 0.04); controls.target.copy(c); camera.near = d / 100; camera.far = d * 20; camera.updateProjectionMatrix(); controls.update(); return; }
   const bb = new THREE.Box3().setFromObject(group); if (bb.isEmpty()) return; const c = bb.getCenter(new THREE.Vector3()); const s = bb.getSize(new THREE.Vector3()); const r = Math.max(s.x, s.y, s.z * 1.5, 20);
   const dist = r / Math.tan(camera.fov * Math.PI / 360) * 0.75;
   /* 'atras': desde abajo, como si se le diera la vuelta a la pieza (el texto de atrás se lee al derecho) */
@@ -411,7 +466,7 @@ $('#btn-dl').addEventListener('click', download);
 
 /* ---------- guardar y abrir el diseño ----------
    Un archivo .t3d.json con el modelo, todos los valores (capas, textos, ajustes) y los colores; las imágenes van dentro. */
-const esImg = x => x && typeof x === 'object' && ((typeof HTMLImageElement !== 'undefined' && x instanceof HTMLImageElement) || (typeof HTMLCanvasElement !== 'undefined' && x instanceof HTMLCanvasElement) || (typeof ImageBitmap !== 'undefined' && x instanceof ImageBitmap));
+var esImg = x => x && typeof x === 'object' && ((typeof HTMLImageElement !== 'undefined' && x instanceof HTMLImageElement) || (typeof HTMLCanvasElement !== 'undefined' && x instanceof HTMLCanvasElement) || (typeof ImageBitmap !== 'undefined' && x instanceof ImageBitmap));
 function imgDato(im) { const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height; const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0);
   return w * h > 1500000 ? c.toDataURL('image/jpeg', 0.95) : c.toDataURL('image/png'); }
 function aGuardar(x) { if (esImg(x)) return { __img: imgDato(x) }; if (Array.isArray(x)) return x.map(aGuardar); if (x && typeof x === 'object') { const o = {}; for (const k in x) o[k] = aGuardar(x[k]); return o; } return x; }
@@ -427,13 +482,21 @@ async function guardarDiseno() {
 async function abrirDiseno(file) {
   try { const d = JSON.parse(await file.text()); const m = MODELS[d && d.modelo];
     if (!d || d.app !== 'Taller 3D' || !m) throw new Error('no es un diseño de Taller 3D');
-    const v = await deGuardado(d.valores || {}); const base = defaults(m); for (const p of m.params) if (p.k in v) base[p.k] = v[p.k];
+    const v = await deGuardado(d.valores || {}); const base = defaults(m); for (const p of m.params) if (p.k in v) base[p.k] = v[p.k]; if (v._forma) base._forma = true;
     state.values[m.id] = base; state.colors[m.id] = d.colores || {}; delete state.offsets[m.id];
     if (location.hash === '#m-' + m.id) openModel(m.id); else location.hash = '#m-' + m.id;
     $('#dl-msg').textContent = 'Diseño abierto: ' + m.name + '.';
   } catch (e) { console.error(e); showErr('No se ha podido abrir el diseño: ' + (e.message || e)); }
 }
 $('#btn-guardar').addEventListener('click', guardarDiseno);
+$('#btn-deshacer').addEventListener('click', () => mueveHisto(-1)); $('#btn-rehacer').addEventListener('click', () => mueveHisto(1));
+/* ampliar la vista 3D: ocupa toda la ventana hasta pulsar otra vez o Escape */
+const amplia = on => { $('.stage').classList.toggle('amplia', on); $('#btn-ampliar').textContent = on ? '✕ Cerrar' : '⛶ Ampliar'; };
+$('#btn-ampliar').addEventListener('click', () => amplia(!$('.stage').classList.contains('amplia')));
+window.addEventListener('hashchange', () => amplia(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') amplia(false);
+  if ($('#view-editor').classList.contains('hidden') || !(e.ctrlKey || e.metaKey) || e.altKey) return; const t = e.target; if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /text|number|search/.test(t.type)))) return;
+  const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); mueveHisto(k === 'y' || e.shiftKey ? 1 : -1); } });
 $('#inp-abrir').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirDiseno(f); });
 window.T3DUI = { el, page, crumbs };
 renderCats(); window.addEventListener('hashchange', route); route();

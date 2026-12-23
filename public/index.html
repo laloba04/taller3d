@@ -42,9 +42,11 @@
         <button class="ghost hidden" id="btn-luz" title="Ver cómo queda con la luz dentro">💡 Encendida</button>
         <button class="ghost" id="btn-mover" title="Arrastra las piezas sobre la placa">✋ Mover piezas</button>
         <button class="ghost hidden" id="btn-recolocar" title="Volver a la colocación original">Recolocar</button>
+        <button class="ghost hidden" id="btn-frente" title="Ver la foto de frente">De frente</button>
         <button class="ghost" id="btn-top" title="Vista superior">Vista superior</button>
         <button class="ghost" id="btn-iso" title="Vista 3D">Vista 3D</button>
         <button class="ghost" id="btn-atras" title="Ver la pieza por detrás">Por detrás</button>
+        <button class="ghost" id="btn-ampliar" title="Ver el modelo a toda la ventana">⛶ Ampliar</button>
       </div>
       <div id="busy" class="busy hidden"><div class="spin"></div><span>Generando…</span></div>
       <div id="err" class="err hidden"></div>
@@ -52,6 +54,8 @@
     <aside class="panel">
       <h2 id="m-title"></h2>
       <p id="m-desc" class="muted"></p>
+      <div class="btnrow histo"><button type="button" class="ghost" id="btn-deshacer" title="Deshacer (Ctrl + Z)" disabled>↶ Deshacer</button><button type="button" class="ghost" id="btn-rehacer" title="Rehacer (Ctrl + Y)" disabled>↷ Rehacer</button></div>
+      <details id="medidas" class="medidas"></details>
       <form id="params" autocomplete="off"></form>
       <h3>Piezas y colores</h3>
       <div id="layers"></div>

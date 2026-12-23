@@ -25,7 +25,7 @@ function pack(parts) { return parts.map(p => ({ ...p, mesh: { pos: Float32Array.
 async function gen({ id, values }) {
   const m = MODELS[id]; if (!m) throw new Error('Modelo desconocido: ' + id);
   await fontsFor(m, values); K.MESH_WARN.n = 0;
-  try { const r = m.gen(values); return { parts: pack(toParts(r)), note: r.note || '', placas: r.placas || null, csg: K.hasCSG(), warn: K.MESH_WARN.n }; }
+  try { const r = m.gen(values); return { parts: pack(toParts(r)), note: r.note || '', placas: r.placas || null, frente: r.frente ?? null, csg: K.hasCSG(), warn: K.MESH_WARN.n }; }
   finally { K.csgFree(); }
 }
 async function thumb({ id, values }) {
