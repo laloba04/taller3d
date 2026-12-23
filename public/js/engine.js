@@ -20,7 +20,7 @@ function toParts(r) {
   return parts;
 }
 /* mallas en arrays tipados (se pasan del worker a la página sin copiar) */
-function pack(parts) { return parts.map(p => ({ ...p, mesh: { pos: Float32Array.from(p.mesh.pos), idx: Uint32Array.from(p.mesh.idx) } })); }
+function pack(parts) { return parts.map(p => ({ ...p, mesh: { pos: Float32Array.from(p.mesh.pos), idx: Uint32Array.from(p.mesh.idx), ...(p.mesh.luz ? { luz: Float32Array.from(p.mesh.luz) } : {}) } })); }
 
 async function gen({ id, values }) {
   const m = MODELS[id]; if (!m) throw new Error('Modelo desconocido: ' + id);

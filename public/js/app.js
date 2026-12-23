@@ -204,8 +204,8 @@ function lienzoEditor(m, p, v) {
   const dims = () => { const d = L.segs(v); if (seg === TAPA && d.tapa) return { ...d, w: d.tapa, h: d.tapa }; return d; };
   const changed = () => { draw(); schedule(); };
   /* una capa «auto» (cubre la parte) pasa a tener posición propia al tocarla */
-  const fija = l => { if (l.t === 'img' && l.auto) { const d = dims(), iw = l.img.width || 1, ih = l.img.height || 1; l.w = Math.max(d.w / iw, d.h / ih) * iw; l.cx = 0; l.cy = 0; l.rot = l.rot || 0; l.auto = false; } return l; };
-  const cubre = (l, d) => Math.max(d.w / (l.img.width || 1), d.h / (l.img.height || 1)) * (l.img.width || 1);
+  const fija = l => { if (l.t === 'img' && l.auto) { const d = dims(), [iw, ih] = L.imgTam(l); l.w = Math.max(d.w / iw, d.h / ih) * iw; l.cx = 0; l.cy = 0; l.rot = l.rot || 0; l.auto = false; } return l; };
+  const cubre = (l, d) => { const [iw, ih] = L.imgTam(l); return Math.max(d.w / iw, d.h / ih) * iw; };
   function draw() {
     const d0 = L.segs(v); if (seg === TAPA ? !d0.tapa : seg >= d0.n) seg = 0; const d = dims();
     const W = Math.min(cv.parentNode ? cv.parentNode.clientWidth || 300 : 300, 340), H = Math.min(W * d.h / d.w, 420), Wc = H * d.w / d.h;
@@ -234,8 +234,14 @@ function lienzoEditor(m, p, v) {
       ctl.append(fila('Texto', t), fila('Fuente', f), fila('Tamaño', rango(3, Math.round(d.h / 2), 0.5, l.tam || 10, x => { l.tam = x; })));
     } else {
       const cam = el('label', { class: 'chip' }, 'Cambiar imagen', inpCambia);
-      const ajusta = (txt, fn) => { const b = el('button', { type: 'button', class: 'ghost' }, txt); b.addEventListener('click', () => { const iw = l.img.width || 1, ih = l.img.height || 1; l.auto = false; l.cx = 0; l.cy = 0; l.rot = 0; l.w = fn(iw, ih); changed(); }); return b; };
+      const ajusta = (txt, fn) => { const b = el('button', { type: 'button', class: 'ghost' }, txt); b.addEventListener('click', () => { const [iw, ih] = L.imgTam(l); l.auto = false; l.cx = 0; l.cy = 0; l.rot = 0; l.w = fn(iw, ih); changed(); }); return b; };
       ctl.append(el('div', { class: 'btnrow' }, cam, ajusta('Ajustar al ancho', () => d.w), ajusta('Ajustar al alto', (iw, ih) => d.h * iw / ih), ajusta('Entera', (iw, ih) => Math.min(d.w / iw, d.h / ih) * iw)), fila('Escala', rango(0.1, 4, 0.01, l.auto ? 1 : (+l.w || 1) / cubre(l, d), x => { fija(l); l.w = x * cubre(l, d); })));
+      /* recorte: cuánto se quita de cada lado de la imagen (en %); la capa conserva su ancho y su posición */
+      const rc = el('details', { class: 'lz-rec' }, el('summary', {}, 'Recortar imagen'));
+      const r0 = () => l.recorte || (l.recorte = [0, 0, 1, 1]);
+      const lado = (txt, i, fin) => fila(txt, rango(0, 45, 1, Math.round((fin ? 1 - r0()[i] : r0()[i]) * 100), x => { const r = r0(); r[i] = fin ? 1 - x / 100 : x / 100; }));
+      rc.append(lado('Izquierda', 0, false), lado('Derecha', 2, true), lado('Arriba', 1, false), lado('Abajo', 3, true), (() => { const b = el('button', { type: 'button', class: 'ghost' }, 'Quitar recorte'); b.addEventListener('click', () => { delete l.recorte; changed(); controles(); }); return b; })());
+      if (l.recorte) rc.open = true; ctl.append(rc);
     }
     ctl.append(fila('Giro', rango(-180, 180, 1, +l.rot || 0, x => { fija(l); l.rot = x; })));
     const bt = (txt, fn, title) => { const b = el('button', { type: 'button', class: 'ghost', title: title || txt }, txt); b.addEventListener('click', () => { fn(); changed(); }); return b; };
@@ -275,6 +281,8 @@ async function regenerate() {
     if (my === state.gen && state.model === m && !again) {
       const cols = state.colors[m.id] || (state.colors[m.id] = {});
       res.parts.forEach(p => { if (cols[p.name]) p.color = cols[p.name]; });
+      const hayLuz = res.parts.some(p => p.mesh.luz); if (!hayLuz && state.encendida) { state.encendida = false; $('#btn-luz').classList.remove('on'); $('#viewer').classList.remove('noche'); }
+      $('#btn-luz').classList.toggle('hidden', !hayLuz);
       state.result = res; showMeshes(res.parts); renderLayers(res.parts);
       const imp = $('#dl-impresora'); imp.classList.toggle('hidden', !res.placas); if (res.placas) { try { imp.querySelector('select').value = localStorage.getItem('t3d-impresora') || 'A1'; } catch (e) { } }
       const note = [m.note, res.note].filter(Boolean).join(' '); $('#m-note').textContent = note; $('#m-note').classList.toggle('hidden', !note);
@@ -317,6 +325,7 @@ function initViewer() {
   new ResizeObserver(resize).observe(box); resize();
   $('#btn-top').onclick = () => fit(true); $('#btn-iso').onclick = () => fit(false); $('#btn-atras').onclick = () => fit('atras');
   $('#btn-mover').onclick = () => setMover(!mover);
+  $('#btn-luz').onclick = () => { state.encendida = !state.encendida; $('#btn-luz').classList.toggle('on', state.encendida); $('#viewer').classList.toggle('noche', state.encendida); grid.visible = !state.encendida; if (state.result) showMeshes(state.result.parts); };
   $('#btn-recolocar').onclick = () => { const k = state.model && state.model.id; if (k) delete state.offsets[k]; aplicarOffsets(); };
   const cv = renderer.domElement;
   cv.addEventListener('pointerdown', arrastreIni); cv.addEventListener('pointermove', arrastreMov); cv.addEventListener('pointerup', arrastreFin); cv.addEventListener('pointercancel', arrastreFin);
@@ -356,12 +365,18 @@ function actualizaDims() {
   $('#dims').textContent = isFinite(s.x) && r ? `${s.x.toFixed(1)} × ${s.y.toFixed(1)} × ${s.z.toFixed(1)} mm · ${r.parts.reduce((a, p) => a + p.mesh.idx.length / 3, 0).toLocaleString('es-ES')} triángulos` : '—';
 }
 function resize() { if (!renderer) return; const b = $('#viewer'); const w = b.clientWidth, h = b.clientHeight || 1; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-function loop() { raf = requestAnimationFrame(loop); controls.update(); grid.visible = camera.position.z > 0; renderer.render(scene, camera); }
+function loop() { raf = requestAnimationFrame(loop); controls.update(); grid.visible = !state.encendida && camera.position.z > 0; renderer.render(scene, camera); }
 function stopViewer() { cancelAnimationFrame(raf); raf = 0; }
 function showMeshes(parts) {
   for (const m of meshes) { group.remove(m); m.geometry.dispose(); m.material.dispose(); } meshes = [];
-  for (const p of parts) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.mesh.pos instanceof Float32Array ? p.mesh.pos : Float32Array.from(p.mesh.pos), 3)); g.setIndex(new THREE.BufferAttribute(p.mesh.idx instanceof Uint32Array ? p.mesh.idx : Uint32Array.from(p.mesh.idx), 1)); const ng = g.toNonIndexed(); g.dispose(); ng.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.62, metalness: 0.02, flatShading: false }); const mesh = new THREE.Mesh(ng, mat); group.add(mesh); meshes.push(mesh); }
+  for (const p of parts) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.mesh.pos instanceof Float32Array ? p.mesh.pos : Float32Array.from(p.mesh.pos), 3)); g.setIndex(new THREE.BufferAttribute(p.mesh.idx instanceof Uint32Array ? p.mesh.idx : Uint32Array.from(p.mesh.idx), 1));
+    /* encendida: cada vértice brilla según la luz que deja pasar su grosor (luz cálida) */
+    const conLuz = !!(state.encendida && p.mesh.luz && p.mesh.luz.length * 3 === g.attributes.position.array.length);
+    if (conLuz) { const b = p.mesh.luz, col = new Float32Array(b.length * 3); for (let i = 0; i < b.length; i++) { const v = 0.04 + 0.96 * b[i]; col[i * 3] = v; col[i * 3 + 1] = v * 0.82; col[i * 3 + 2] = v * 0.55; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+    const ng = g.toNonIndexed(); g.dispose(); ng.computeVertexNormals();
+    let mat; if (conLuz) mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    else mat = new THREE.MeshStandardMaterial({ color: state.encendida ? new THREE.Color(p.color).multiplyScalar(0.25) : p.color, roughness: 0.62, metalness: 0.02, flatShading: false });
+    const mesh = new THREE.Mesh(ng, mat); group.add(mesh); meshes.push(mesh); }
   grupos = agrupar(parts); aplicarOffsets();
   if (state.refit) { fit(false); state.refit = false; }
 }
@@ -393,6 +408,33 @@ async function nextThumb() {
 function makeThumb(m) { return Engine.thumb(m, defaults(m)); }
 
 $('#btn-dl').addEventListener('click', download);
+
+/* ---------- guardar y abrir el diseño ----------
+   Un archivo .t3d.json con el modelo, todos los valores (capas, textos, ajustes) y los colores; las imágenes van dentro. */
+const esImg = x => x && typeof x === 'object' && ((typeof HTMLImageElement !== 'undefined' && x instanceof HTMLImageElement) || (typeof HTMLCanvasElement !== 'undefined' && x instanceof HTMLCanvasElement) || (typeof ImageBitmap !== 'undefined' && x instanceof ImageBitmap));
+function imgDato(im) { const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height; const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0);
+  return w * h > 1500000 ? c.toDataURL('image/jpeg', 0.95) : c.toDataURL('image/png'); }
+function aGuardar(x) { if (esImg(x)) return { __img: imgDato(x) }; if (Array.isArray(x)) return x.map(aGuardar); if (x && typeof x === 'object') { const o = {}; for (const k in x) o[k] = aGuardar(x[k]); return o; } return x; }
+async function deGuardado(x) { if (Array.isArray(x)) return Promise.all(x.map(deGuardado));
+  if (x && typeof x === 'object') { if (typeof x.__img === 'string') return new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => mal(new Error('una imagen del archivo está dañada')); im.src = x.__img; });
+    const o = {}; for (const k in x) o[k] = await deGuardado(x[k]); return o; } return x; }
+async function guardarDiseno() {
+  const m = state.model; if (!m) return; const v = vals(m);
+  const datos = { app: 'Taller 3D', version: 1, modelo: m.id, nombre: m.name, fecha: new Date().toISOString(), valores: aGuardar(v), colores: state.colors[m.id] || {} };
+  const tag = String(v.texto || v.nombre || v.usuario || v.letra || '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 24);
+  $('#dl-msg').textContent = await saveFile(m.id + (tag ? '-' + tag : '') + '.t3d.json', new Blob([JSON.stringify(datos)], { type: 'application/json' })) + ' Ábrelo otro día con «Abrir diseño».';
+}
+async function abrirDiseno(file) {
+  try { const d = JSON.parse(await file.text()); const m = MODELS[d && d.modelo];
+    if (!d || d.app !== 'Taller 3D' || !m) throw new Error('no es un diseño de Taller 3D');
+    const v = await deGuardado(d.valores || {}); const base = defaults(m); for (const p of m.params) if (p.k in v) base[p.k] = v[p.k];
+    state.values[m.id] = base; state.colors[m.id] = d.colores || {}; delete state.offsets[m.id];
+    if (location.hash === '#m-' + m.id) openModel(m.id); else location.hash = '#m-' + m.id;
+    $('#dl-msg').textContent = 'Diseño abierto: ' + m.name + '.';
+  } catch (e) { console.error(e); showErr('No se ha podido abrir el diseño: ' + (e.message || e)); }
+}
+$('#btn-guardar').addEventListener('click', guardarDiseno);
+$('#inp-abrir').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirDiseno(f); });
 window.T3DUI = { el, page, crumbs };
 renderCats(); window.addEventListener('hashchange', route); route();
 window.__T3D = { Engine, MODELS, defaults, makeThumb, vals };

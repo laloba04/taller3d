@@ -39,6 +39,7 @@
       <div class="stage-bar">
         <span id="dims">—</span>
         <span class="sep"></span>
+        <button class="ghost hidden" id="btn-luz" title="Ver cómo queda con la luz dentro">💡 Encendida</button>
         <button class="ghost" id="btn-mover" title="Arrastra las piezas sobre la placa">✋ Mover piezas</button>
         <button class="ghost hidden" id="btn-recolocar" title="Volver a la colocación original">Recolocar</button>
         <button class="ghost" id="btn-top" title="Vista superior">Vista superior</button>
@@ -57,6 +58,7 @@
       <p id="m-note" class="note hidden"></p>
       <div id="dl-impresora" class="f hidden"><label>Impresora (cada pieza en su placa de Bambu)</label><select><option value="A1">Bambu Lab A1</option><option value="P2S">Bambu Lab P2S</option></select></div>
       <button id="btn-dl" class="primary">Descargar STL + 3MF (.zip)</button>
+      <div class="btnrow guardar"><button type="button" class="ghost" id="btn-guardar" title="Guarda las fotos, textos y ajustes en un archivo">Guardar diseño</button><label class="btn ghost" title="Abre un diseño guardado">Abrir diseño<input type="file" id="inp-abrir" accept=".json,application/json" hidden></label></div>
       <p id="dl-msg" class="muted small"></p>
       <p class="muted small"><a id="m-fallo" href="#mejoras">¿Algo no sale bien en este modelo? Avísanos</a></p>
       <p class="muted small">El 3MF lleva cada capa como pieza con su color: en Bambu Studio u Orca asígnale un filamento a cada una. El STL va en una sola malla.</p>

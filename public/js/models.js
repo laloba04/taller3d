@@ -406,30 +406,50 @@ function litoAjustes(p) { const pared = +p.pared || 0.8, eMax = Math.max(0.2, +p
 /* partes del lienzo: tamaño en mm de cada parte (o cara del cubo) */
 function litoSegs(p) { const eT = (+p.pared || 0.8) + (+p.eMax || 3.2), H = +p.alto || 120;
   if (p.tipo === 'C') { const a = p.ancho / 2 - eT; return { n: 4, nombre: 'Cara', w: 2 * (a - 4), h: H }; }
-  const N = Math.max(1, Math.min(4, +p.partes || 1)), Rb = p.ancho / 2 - eT, Rt = p.tipo === 'D' ? Rb * 0.72 : Rb; return { n: N, nombre: 'Parte', w: 2 * Math.PI * ((Rb + Rt) / 2 + eT / 2) / N, h: H, tapa: p.tipo === 'B' ? 2 * (Rt - 2) : 0 }; }
+  const N = Math.max(1, Math.min(4, +p.partes || 1));
+  if (p.tipo === 'E') { const Rm = (+p.diam || 120) / 2 - eT / 2; return { n: N, nombre: 'Parte', w: 2 * Math.PI * Rm / N, h: Rm * (+p.banda || 120) * Math.PI / 180 }; }
+  const Rb = (p.tipo === 'F' ? +p.diamAbajo || 140 : p.ancho) / 2 - eT, Rt = p.tipo === 'D' ? Rb * 0.72 : p.tipo === 'F' ? (+p.diamArriba || 90) / 2 - eT : Rb; return { n: N, nombre: 'Parte', w: 2 * Math.PI * ((Rb + Rt) / 2 + eT / 2) / N, h: H, tapa: p.tipo === 'B' ? 2 * (Rt - 2) : 0 }; }
 const LITO_TAPA = 9;
 /* ajustes de laminado de las piezas con foto: macizas (la luz pasa según el grosor) y con borde de adherencia */
 const LITO_LAM = { sparse_infill_density: '100%', skeleton_infill_density: '100%', skin_infill_density: '100%', brim_type: 'outer_only', brim_width: '5', brim_object_gap: '0' };   /* capas de la foto de la tapa (tipo B) */
 /* dibuja las capas de una parte: zona de W×H px que mide Wmm×Hmm. Imagen: auto = cubre la parte; si no, cx, cy (mm desde el centro), w (mm), rot (°).
    Texto: texto, fuente, tam (alto de letra en mm), cx, cy, rot. Devuelve las cajas de cada capa (para el editor). */
+/* recorte de una capa de imagen: fracciones [izq, arriba, dcha, abajo] de la imagen original; tamaño en px de la parte que queda */
+const litoRecorte = l => { const c = l.recorte || [0, 0, 1, 1]; const x0 = Math.min(Math.max(0, +c[0] || 0), 0.95), y0 = Math.min(Math.max(0, +c[1] || 0), 0.95);
+  return [x0, y0, Math.max(x0 + 0.05, Math.min(1, c[2] == null ? 1 : +c[2])), Math.max(y0 + 0.05, Math.min(1, c[3] == null ? 1 : +c[3]))]; };
+const litoImgTam = l => { const r = litoRecorte(l), iw = (l.img && l.img.width) || 1, ih = (l.img && l.img.height) || 1; return [Math.max(1, iw * (r[2] - r[0])), Math.max(1, ih * (r[3] - r[1]))]; };
 function litoPinta(x, capas, seg, X, Y, W, H, Wmm, Hmm, muestreo = 3000) {
   const k = W / Wmm, cajas = [];
   (capas || []).forEach((l, i) => { if ((l.seg || 0) !== seg) return; x.save(); x.translate(X + (Wmm / 2 + (+l.cx || 0)) * k, Y + (Hmm / 2 + (+l.cy || 0)) * k); x.rotate((+l.rot || 0) * Math.PI / 180);
     if (l.t === 'txt') { const t = String(l.texto || ''); const f = font(l.fuente); const px = Math.max(1, (+l.tam || 10) * k * 1.35); x.font = `${f.w} ${px}px "${f.fam}", sans-serif`;
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = l.color || '#000'; x.fillText(t, 0, 0); const w = x.measureText(t).width; cajas.push({ i, w: w / k, h: px / k * 0.9 }); }
-    else if (l.img) { let im = l.img; const iw = im.width || 1, ih = im.height || 1; const w = l.auto ? Math.max(Wmm / iw, Hmm / ih) * iw : +l.w || Wmm, h = w * ih / iw;
-      const big = Math.max(iw, ih); if (big > muestreo) { const s = muestreo / big; const c = K.canvas(Math.max(1, Math.round(iw * s)), Math.max(1, Math.round(ih * s))); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im = c; }
-      x.imageSmoothingQuality = 'high'; x.drawImage(im, -w / 2 * k, -h / 2 * k, w * k, h * k); cajas.push({ i, w, h }); }
+    else if (l.img) { let im = l.img; const rc = litoRecorte(l), W0 = im.width || 1, H0 = im.height || 1; const [iw, ih] = litoImgTam(l); const w = l.auto ? Math.max(Wmm / iw, Hmm / ih) * iw : +l.w || Wmm, h = w * ih / iw;
+      let sx = rc[0] * W0, sy = rc[1] * H0, sw = iw, sh = ih;
+      const big = Math.max(W0, H0); if (big > muestreo) { const s = muestreo / big; const c = K.canvas(Math.max(1, Math.round(W0 * s)), Math.max(1, Math.round(H0 * s))); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im = c; sx *= s; sy *= s; sw *= s; sh *= s; }
+      x.imageSmoothingQuality = 'high'; x.drawImage(im, sx, sy, Math.max(0.5, sw), Math.max(0.5, sh), -w / 2 * k, -h / 2 * k, w * k, h * k); cajas.push({ i, w, h }); }
     x.restore(); });
   return cajas;
 }
+/* desenfoque de caja (dos pasadas) de radio r px */
+function litoBorrosa(L0, w, h, r) { let L = L0; for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(L.length), out = new Float32Array(L.length);
+    for (let j = 0; j < h; j++) { let s = 0, n = 0; for (let i = -r; i < w + r; i++) { if (i + r < w) { s += L[j * w + i + r]; n++; } if (i - r - 1 >= 0) { s -= L[j * w + i - r - 1]; n--; } if (i >= 0 && i < w) o[j * w + i] = s / n; } }
+    for (let i = 0; i < w; i++) { let s = 0, n = 0; for (let j = -r; j < h + r; j++) { if (j + r < h) { s += o[(j + r) * w + i]; n++; } if (j - r - 1 >= 0) { s -= o[(j - r - 1) * w + i]; n--; } if (j >= 0 && j < h) out[j * w + i] = s / n; } } L = out; }
+  return L; }
+/* vista encendida: luz que pasa por cada vértice según el grosor (t en mm) */
+function litoLuz(m, grosor, tMin) { const P = m.pos, n = P.length / 3, b = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const t = grosor(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); b[i] = Math.min(1, Math.exp(-1.15 * Math.max(0, t - tMin))); } m.luz = b; return m; }
 function litoClaridad(cv, w, h, p) {
   const d = cv.getContext('2d').getImageData(0, 0, w, h).data; let L = new Float32Array(w * h);
   const br = (+p.brillo || 0) / 100, ct = 1 + (+p.contraste || 0) / 100, g = +p.gamma || 1;
-  for (let i = 0; i < L.length; i++) { let v = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255; v = (v - 0.5) * ct + 0.5 + br; v = Math.min(1, Math.max(0, v)); L[i] = Math.pow(v, 1 / g); }
-  const r = Math.round((+p.suavizado || 0) / p._paso); if (r > 0) for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(L.length);
-    for (let j = 0; j < h; j++) { let s = 0, n = 0; for (let i = -r; i < w + r; i++) { if (i + r < w) { s += L[j * w + i + r]; n++; } if (i - r - 1 >= 0) { s -= L[j * w + i - r - 1]; n--; } if (i >= 0 && i < w) o[j * w + i] = s / n; } }
-    for (let i = 0; i < w; i++) { let s = 0, n = 0; for (let j = -r; j < h + r; j++) { if (j + r < h) { s += o[(j + r) * w + i]; n++; } if (j - r - 1 >= 0) { s -= o[(j - r - 1) * w + i]; n--; } if (j >= 0 && j < h) L[j * w + i] = s / n; } } }
+  for (let i = 0; i < L.length; i++) L[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+  /* mejora automática: estira los niveles (del 1 % más oscuro al 1 % más claro, sin contar el blanco de las partes vacías) y realza un poco los detalles */
+  const MJ = { suave: [0.5, 0.25], equilibrada: [0.8, 0.5], fuerte: [1, 0.9], auto: [0.85, 0.6] }[p.mejora];
+  if (MJ) { const hs = new Uint32Array(256); let n = 0; for (let i = 0; i < L.length; i++) { if (L[i] > 0.995) continue; hs[Math.round(L[i] * 255)]++; n++; }
+    if (n > 50) { let a = 0, lo = 0, hi = 255; for (let q = 0; q < 256; q++) { a += hs[q]; if (a >= n * 0.01) { lo = q; break; } } a = 0; for (let q = 255; q >= 0; q--) { a += hs[q]; if (a >= n * 0.01) { hi = q; break; } }
+      if (hi - lo > 8) { lo /= 255; hi /= 255; for (let i = 0; i < L.length; i++) { if (L[i] > 0.995) continue; L[i] += MJ[0] * (Math.min(1, Math.max(0, (L[i] - lo) / (hi - lo))) - L[i]); } } }
+    const ru = Math.max(1, Math.round(0.8 / p._paso)), bl = litoBorrosa(L, w, h, ru); for (let i = 0; i < L.length; i++) L[i] += MJ[1] * (L[i] - bl[i]); }
+  for (let i = 0; i < L.length; i++) { let v = (L[i] - 0.5) * ct + 0.5 + br; v = Math.min(1, Math.max(0, v)); L[i] = Math.pow(v, 1 / g); }
+  const r = Math.round((+p.suavizado || 0) / p._paso); if (r > 0) L = litoBorrosa(L, w, h, r);
   if (p.invertir) for (let i = 0; i < L.length; i++) L[i] = 1 - L[i];
   return L;
 }
@@ -504,11 +524,78 @@ function litoTira(p, a, HB, zT) {
   const vueltas = (zT - HB) / (tw + 1), largo = Math.ceil(vueltas * Math.PI * 2 * R / 100) * 10;
   return { torre, huecos, R, largo };
 }
+/* casquete (media esfera) de pie, con el ecuador en z=0: radio interior Ri, grosor hacia fuera g(s, k) (anillo k: 0 = ecuador … nk);
+   arriba acaba en la latitud phi1: abierto (boca) o cerrado con un polo */
+function litoCasquete(Ri, g, ns, nk, phi1, cerrado) {
+  const m = K.newMesh(), P = m.pos, I = m.idx;
+  for (let k = 0; k <= nk; k++) { const f = phi1 * k / nk, cf = Math.cos(f), sf = Math.sin(f); for (let s = 0; s < ns; s++) { const a = 2 * Math.PI * s / ns, r = Ri + g(s, k); P.push(r * cf * Math.cos(a), r * cf * Math.sin(a), r * sf); } }
+  const ib = P.length / 3; for (let k = 0; k <= nk; k++) { const f = phi1 * k / nk; for (let s = 0; s < ns; s++) { const a = 2 * Math.PI * s / ns; P.push(Ri * Math.cos(f) * Math.cos(a), Ri * Math.cos(f) * Math.sin(a), Ri * Math.sin(f)); } }
+  const O = (k, s) => k * ns + (s % ns), N = (k, s) => ib + k * ns + (s % ns);
+  for (let k = 0; k < nk; k++) for (let s = 0; s < ns; s++) { I.push(O(k, s), O(k, s + 1), O(k + 1, s + 1), O(k, s), O(k + 1, s + 1), O(k + 1, s)); I.push(N(k, s), N(k + 1, s + 1), N(k, s + 1), N(k, s), N(k + 1, s), N(k + 1, s + 1)); }
+  for (let s = 0; s < ns; s++) I.push(O(0, s), N(0, s), N(0, s + 1), O(0, s), N(0, s + 1), O(0, s + 1));
+  if (cerrado) { const po = P.length / 3; P.push(0, 0, Ri + g(0, nk)); const pi = po + 1; P.push(0, 0, Ri);
+    for (let s = 0; s < ns; s++) { I.push(O(nk, s), O(nk, s + 1), po); I.push(N(nk, s), pi, N(nk, s + 1)); } }
+  else for (let s = 0; s < ns; s++) I.push(O(nk, s), O(nk, s + 1), N(nk, s + 1), O(nk, s), N(nk, s + 1), N(nk, s));
+  K.fixOrientation(m); return m;
+}
+/* E · esfera / globo: dos mitades que se imprimen con el ecuador sobre la cama y se unen con 6 trocitos de filamento de 1,75 mm
+   (y pegamento); la franja de la unión (3 mm a cada lado) va al grosor máximo para que quepan. La boca (con cuello para el LED o para el soporte del techo) va en la mitad de arriba o en la de abajo. */
+const LITO_ESF = { bola: { diam: 63.5, boca: 24, cuello: 8, labio: 'recto', banda: 90, arriba: true }, mesa: { diam: 120, boca: 60.5, cuello: 8, labio: 'recto', banda: 120, arriba: false },
+  techo325: { diam: 152.4, boca: 77.7, cuello: 20, labio: 'reborde', banda: 135, arriba: true }, techo225: { diam: 122.2, boca: 52.3, cuello: 18, labio: 'reborde', banda: 120, arriba: true },
+  colgante: { diam: 180, boca: 42, cuello: 12, labio: 'recto', banda: 135, arriba: true } };
+function litoCuello(p, h, Ri, Ro) {
+  const rb = Math.min((+p.boca || 24) / 2 + h / 2, Ri - 4), wN = Math.max(2.4, (Ro - Ri) * rb / Ri + 1), zi = Math.sqrt(Math.max(1, Ri * Ri - rb * rb)), zo = Math.sqrt(Math.max(1, Ro * Ro - rb * rb));
+  const z1 = zo + Math.max(0, +p.cuello || 0); const sol = [mCyl(z1 - zi + 0.5, rb + wN, rb + wN, zi - 0.5, 128)];
+  if (p.labio === 'reborde' && (+p.cuello || 0) >= 6) sol.push(mCyl(1.5, rb + wN, rb + wN + 1.5, z1 - 4.5, 128), mCyl(3, rb + wN + 1.5, rb + wN + 1.5, z1 - 3, 128));
+  return { sol, hueco: mCyl(z1 + 2, rb, rb, zi - 2, 128), rb, wN, z1 };
+}
+function litoEsfera(p, h, eMin, eMax, paso, out) {
+  const D = Math.max(40, +p.diam || 120), Ri = D / 2 - eMax, Ro = D / 2, Rm = Ri + eMax / 2, banda = Math.min(170, Math.max(20, +p.banda || 120)) * Math.PI / 180;
+  const N = Math.max(1, Math.min(4, +p.partes || 1)), arriba = p.bocaArriba !== false && p.bocaArriba !== 'false';
+  const rb = Math.min((+p.boca || 24) / 2 + h / 2, Ri - 4), phiB = Math.acos(Math.min(0.999, rb / Ri)), phiC = Math.PI / 2 - Math.min(0.2, 1 / Ri);
+  const ns = Math.max(96, Math.round(2 * Math.PI * Rm / paso)), nv = Math.max(4, Math.round(Rm * banda / paso));
+  const cv = K.canvas(ns, nv), x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, ns, nv);
+  for (let k = 0; k < N; k++) { const X0 = Math.round(ns * k / N), X1 = Math.round(ns * (k + 1) / N); x.save(); x.beginPath(); x.rect(X0, 0, X1 - X0, nv); x.clip(); litoPinta(x, p.capas, k, X0, 0, X1 - X0, nv, 2 * Math.PI * Rm / N, Rm * banda, +p.muestreo || 3000); x.restore(); }
+  const L = litoClaridad(cv, ns, nv, p), feq = 3 / Rm;
+  /* grosor en el punto (ángulo a, latitud f) de la esfera montada; el ecuador (unión) y fuera de la banda van al grosor máximo */
+  const gr = (a, f) => { if (Math.abs(f) < feq || Math.abs(f) > banda / 2) return eMax; const u = ((a / (2 * Math.PI)) % 1 + 1) % 1, v = (banda / 2 - f) / banda;
+    return litoGrosor(p, L[Math.min(nv - 1, Math.max(0, Math.round(v * (nv - 1)))) * ns + Math.min(ns - 1, Math.round(u * (ns - 1)))]); };
+  const mitad = (inferior, conBoca) => {
+    const phi1 = conBoca ? phiB : phiC, nk = Math.max(8, Math.round(Ri * phi1 / paso)), G = new Float32Array((nk + 1) * ns), col = new Float32Array(nk + 1), fx = new Uint8Array(nk + 1);
+    /* la mitad de abajo se imprime girada 180° sobre x: el punto (a, f) de la pieza es (-a, -f) en la esfera montada */
+    for (let s = 0; s < ns; s++) { const a = 2 * Math.PI * s / ns; for (let k = 0; k <= nk; k++) { const f = phi1 * k / nk; col[k] = inferior ? gr(-a, -f) : gr(a, f); fx[k] = (Math.abs(f) < feq || f > banda / 2) ? 1 : 0; }
+      litoSinVoladizo(col, fx, Ri * phi1 / nk); for (let k = 0; k <= nk; k++) G[k * ns + s] = col[k]; }
+    let sol = K.meshSolid(litoCasquete(Ri, (s, k) => G[k * ns + s], ns, nk, phi1, !conBoca));
+    const pins = [0, 60, 120, 180, 240, 300].map(d => { const t = (d + 30) * Math.PI / 180; return mCyl(3, 1, 1, -0.5, 16, (Ri + eMax / 2) * Math.cos(t), (Ri + eMax / 2) * Math.sin(t)); });
+    if (conBoca) { const c = litoCuello(p, h, Ri, Ro); sol = K.subtract(K.union([sol, ...c.sol]), c.hueco, ...pins);}
+    else sol = K.subtract(sol, ...pins);
+    return litoLuz(K.solidMesh(sol), (x, y, z) => Math.hypot(x, y, z) - Ri, eMin);
+  };
+  out.push(LM('Mitad de arriba', mitad(false, arriba), C.translucido), LM('Mitad de abajo', mitad(true, !arriba), C.translucido));
+  litoFila(out);
+  const nombre = { bola: 'Bola de Navidad', mesa: 'Globo de mesa', techo325: 'Globo de techo (soporte de 3¼″)', techo225: 'Globo de techo (soporte de 2¼″)', colgante: 'Globo colgante' }[p.esfera] || 'Globo';
+  const c = litoCuello(p, h, Ri, Ro);
+  return { layers: out, placas: [{ nombre: 'Mitad de arriba', partes: ['Mitad de arriba'], ajustes: LITO_LAM }, { nombre: 'Mitad de abajo', partes: ['Mitad de abajo'], ajustes: LITO_LAM }],
+    note: `${nombre} de litofanía de ${D} mm, con la boca ${arriba ? 'arriba' : 'abajo'}: hueco de ${(2 * c.rb).toFixed(1)} mm y borde exterior del cuello de ${(2 * (c.rb + c.wN)).toFixed(1)} mm${p.labio === 'reborde' ? ' (con reborde para los tornillos del soporte)' : ''}. Son dos mitades que se imprimen con el corte (ecuador) sobre la cama, en blanco, con relleno 100 %. Únelas con 6 trocitos de filamento de 1,75 mm de unos 4 mm en los agujeros del corte y una gota de pegamento; la unión se ve como una franja oscura de 6 mm. Mide tu LED o tu soporte antes de imprimir (puedes sacar solo la prueba de encaje). Usa solo un LED de poco calor.${!arriba && Math.abs(2 * c.rb - PUCK.d) < 3 ? ' La boca está pensada para que el globo se apoye sobre el disco MH001.' : ''}` };
+}
+/* prueba de encaje: solo la parte que encaja en la luz o en el soporte, para comprobarla antes de imprimir la lámpara entera */
+function litoPrueba(p, h, eMax) {
+  const tipo = p.tipo || 'A'; let sol, que;
+  if (tipo === 'E') { const Ri = Math.max(40, +p.diam || 120) / 2 - eMax, c = litoCuello(p, h, Ri, Ri + eMax), z0 = Math.sqrt(Math.max(1, Ri * Ri - c.rb * c.rb)) + 2;
+    sol = K.keep(K.subtract(K.union([...c.sol, mCyl(2, c.rb + c.wN + 5, c.rb + c.wN + 5, z0 - 2, 128)]), c.hueco, mBox(-500, -500, -50, 500, 500, z0 - 2)).translate([0, 0, -(z0 - 2)]));
+    que = `el cuello de la boca (hueco de ${(2 * c.rb).toFixed(1)} mm, exterior ${(2 * (c.rb + c.wN)).toFixed(1)} mm)`; }
+  else if (tipo === 'F') { const rH = Math.max(2, (+p.montajeD || 40.5) / 2); sol = K.subtract(mCyl(3, rH + 6, rH + 6, 0, 96), mCyl(5, rH + h / 2, rH + h / 2, -1, 96)); que = `el agujero del montaje (${(2 * rH).toFixed(1)} mm)`; }
+  else if (p.luz === 'tira') { const t = litoTira(p, 100, 10, 24); sol = K.subtract(K.union([mCyl(10, t.R + 10, t.R + 10, 0, 96), t.torre]), ...t.huecos); que = 'el cilindro, la ranura de la tira y el canal del cable'; }
+  else { const r = (p.luz === 'vela' ? (+p.velaD || 38) / 2 : PUCK.d / 2) + h + 4, z = p.luz === 'vela' ? 10 : PUCK.h + 0.4 + LITO_CABLE + 2; sol = K.subtract(mCyl(z, r, r, 0, 128), ...litoHuecoLed(z, h, 'prueba', p));
+    que = p.luz === 'vela' ? 'el hueco de la vela' : 'el hueco del disco MH001 y la bajada del cable'; }
+  return { layers: [LM('Prueba de encaje', K.solidMesh(sol), C.negro)], placas: [{ nombre: 'Prueba de encaje', partes: ['Prueba de encaje'] }], note: `Prueba de encaje: es solo ${que}, para ver que encaja antes de imprimir la lámpara entera. Quita la casilla «Solo la prueba de encaje» para sacar todas las piezas.` };
+}
 function gLitoLampara(p) {
   if (!K.hasCSG()) throw new Error('Este modelo necesita el cálculo de sólidos (Manifold), que no se ha podido cargar. Recarga la página.');
   const { eMin, eMax, paso } = litoAjustes(p); p = { ...p, _eMin: eMin, _eMax: eMax, _paso: paso };
   const h = +p.holgura || 0.2, tipo = p.tipo || 'A', H = +p.alto, hb = 4, Ht = H + 2 * hb, HB = tipo === 'C' && p.luz === 'tira' ? 10 : 15;
   const solid = s => K.solidMesh(s); const out = [];
+  if (p.prueba) return litoPrueba(p, h, eMax);
   if (tipo === 'C') {
     const a = p.ancho / 2 - eMax, T = a - 1, mg = 2.4;
     /* imanes: la parte de fuera de cada columna se ensancha para que quepa el imán con 0,8 mm de pared */
@@ -523,7 +610,7 @@ function gLitoLampara(p) {
       const m = litoCara(W, Hp, (i, j, nx, ny) => { const t = -T + W * i / (nx - 1), z = Hp * (1 - j / (ny - 1)); if (Math.abs(t) > a - 4 || z < 3 || z > H + 3) return eMax;
         const ii = Math.min(nI - 1, Math.max(0, Math.round((t + a - 4) / (2 * (a - 4)) * (nI - 1)))), jj = Math.min(nJ - 1, Math.max(0, Math.round((H + 3 - z) / H * (nJ - 1)))); return litoGrosor(p, L[jj * nI + ii]); }, paso,
         (i, j, nx, ny) => { const z = Hp * (1 - j / (ny - 1)); return z < 3 || z > H + 3; });
-      out.push(LM('Cara ' + (c + 1), m, C.translucido));
+      litoLuz(m, (x, y) => -y, eMin); out.push(LM('Cara ' + (c + 1), m, C.translucido));
     }
     /* base con columnas y tapa */
     const k = K.keep, MF = K.mf(); const r = 4;
@@ -558,7 +645,8 @@ function gLitoLampara(p) {
     return { layers: litoFila(out), placas: [...[1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: ['Cara ' + c], ajustes: LITO_LAM })), { nombre: 'Base con columnas', partes: ['Base con columnas'] }, { nombre: 'Tapa', partes: ['Tapa'] }], note: 'Cubo de litofanía ' + (p.luz === 'vela' ? 'para vela LED de té. ' : 'para el kit de luz MH001. ') + 'Cada pieza sale en su placa de Bambu. ' + (p.imanes ? `Lleva 8 imanes de ${p.imanD || 6} × ${p.imanH || 2} mm (4 en las columnas y 4 en la tapa): pégalos con una gota de pegamento y fíjate en que se atraigan antes de que seque. ` : '') + 'Imprime las caras de pie, en blanco, con relleno 100 % y borde de adherencia (brim). Monta: disco LED en la base, cable por la ranura, caras deslizando por las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y la tapa encima.' };
   }
   /* A, B, D: pantalla redonda o cónica */
-  const N = Math.max(1, Math.min(4, +p.partes || 1)); const Rb = p.ancho / 2 - eMax; const Rt = tipo === 'D' ? Rb * 0.72 : Rb;
+  if (tipo === 'E') return litoEsfera(p, h, eMin, eMax, paso, out);
+  const N = Math.max(1, Math.min(4, +p.partes || 1)); const Rb = (tipo === 'F' ? +p.diamAbajo || 140 : p.ancho) / 2 - eMax; const Rt = tipo === 'D' ? Rb * 0.72 : tipo === 'F' ? Math.min(Rb, (+p.diamArriba || 90) / 2 - eMax) : Rb;
   const rIn = z => Rb + (Rt - Rb) * z / Ht; const Rm = (Rb + Rt) / 2 + eMax / 2;
   const ns = Math.max(96, Math.round(2 * Math.PI * Rm / paso)), nz = Math.max(8, Math.round(Ht / paso)); const nzi = Math.max(2, Math.round(H / paso));
   const cv = K.canvas(ns, nzi); const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, ns, nzi);
@@ -570,10 +658,23 @@ function gLitoLampara(p) {
   for (let j = 0; j <= nz; j++) { const z = Ht * j / nz; fx[j] = z < hb || z > H + hb ? 1 : 0; }
   for (let s = 0; s < ns; s++) { for (let j = 0; j <= nz; j++) { const z = Ht * j / nz; col[j] = fx[j] ? eMax : litoGrosor(p, L[Math.min(nzi - 1, Math.max(0, Math.round((H + hb - z) / H * (nzi - 1)))) * ns + s]); }
     litoSinVoladizo(col, fx, Ht / nz); for (let j = 0; j <= nz; j++) Tg[j * ns + s] = col[j]; }
-  const pant = litoPantalla(rIn, (s, j) => Tg[j * ns + s], Ht, ns, nz);
+  const pant = litoLuz(litoPantalla(rIn, (s, j) => Tg[j * ns + s], Ht, ns, nz), (x, y, z) => Math.hypot(x, y) - rIn(z), eMin);
   out.push(LM('Pantalla', pant, C.translucido));
-  const ex = tipo === 'D' ? 0.2 : 0; const ranuraDe = (R, z0, z1) => mAro(z1 - z0, R - h - ex, R + eMax + h + ex, z0);
+  const ex = tipo === 'D' ? 0.2 : tipo === 'F' ? 0.2 + 4 * (Rb - Rt) / Ht : 0; const ranuraDe = (R, z0, z1) => mAro(z1 - z0, R - h - ex, R + eMax + h + ex, z0);
   const RoB = Rb + eMax + 3, RoT = Rt + eMax + 3;
+  if (tipo === 'F') {
+    /* tulipa: abierta abajo; arriba un aro con cruceta (3 brazos) que se monta en el arpa o en el portalámparas. Se imprime boca abajo:
+       brazos sobre la cama y la ranura hacia arriba; el borde de arriba de la pantalla entra en la ranura (con pegamento) */
+    const rH = Math.max(2, (+p.montajeD || 40.5) / 2), RoT2 = Rt + eMax + 3, hub = rH + 6, Lr = 9, e = 3, ri = Rt - h - ex - 2;
+    const brazos = [0, 120, 240].map(a => K.keep(mBox(hub - 1, -4, 0, ri + 1, 4, e).rotate([0, 0, a])));
+    let aro = K.union([mAro(Lr, ri, RoT2, 0), mCyl(e, hub, hub, 0, 96), ...brazos]);
+    aro = K.subtract(aro, ranuraDe(Rt, Lr - 4, Lr + 1), mCyl(e + 2, rH + h / 2, rH + h / 2, -1, 96));
+    out.push(LM('Aro de montaje', solid(aro), C.negro));
+    litoFila(out);
+    const mt = { arpa: 'arpa de lámpara', e27: 'portalámparas E27 (con su anillo)', e14: 'portalámparas E14 (con su anillo)', otro: 'montaje' }[p.montaje] || 'montaje';
+    return { layers: out, placas: [{ nombre: 'Pantalla', partes: ['Pantalla'], ajustes: LITO_LAM }, { nombre: 'Aro de montaje', partes: ['Aro de montaje'] }],
+      note: `Tulipa de litofanía para ${mt}: agujero de ${(2 * rH).toFixed(1)} mm. Usa solo una bombilla LED de poco calor, nunca incandescente, y que la bombilla no toque la pantalla. Cada pieza sale en su placa de Bambu. La pantalla se imprime de pie, en blanco, con relleno 100 %; el aro se imprime con los brazos sobre la cama. Pega el borde de arriba de la pantalla dentro de la ranura del aro. Antes, si quieres, imprime solo la prueba de encaje para comprobar el agujero.` };
+  }
   /* tira LED: el cilindro acaba 3 mm por debajo de la tapa (la tapa entra 3 mm sobre la pantalla) */
   const conTira = p.luz === 'tira', textoTira = t => ` para tira LED USB de 5 V y ${+p.tiraAncho || 10} mm de ancho (cilindro de ${Math.round(2 * t.R)} mm; para cubrirlo entero hacen falta unos ${t.largo} cm de tira).`;
   let tiraI = null;
@@ -603,7 +704,7 @@ function gLitoLampara(p) {
     const n = Math.max(2, Math.round(2 * Rd / paso)); const cv2 = K.canvas(n, n); const x2 = cv2.getContext('2d'); x2.fillStyle = '#fff'; x2.fillRect(0, 0, n, n); litoPinta(x2, p.capas, LITO_TAPA, 0, 0, n, n, 2 * Rd, 2 * Rd, +p.muestreo || 3000);
     const L2 = litoClaridad(cv2, n, n, p);
     /* boca abajo: se ve desde arriba en espejo → se invierte x */
-    const disco = litoDisco(Rd, (xx, yy) => { if (Math.hypot(xx, yy) >= Rd) return eMax; const i = Math.round((xx + Rd) / (2 * Rd) * (n - 1)), j = Math.round((Rd - yy) / (2 * Rd) * (n - 1)); return litoGrosor(p, L2[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, n - 1 - i))]); }, paso).mesh;
+    const disco = litoDisco(Rd, (xx, yy) => { if (Math.hypot(xx, yy) >= Rd) return eMax; const i = Math.round((xx + Rd) / (2 * Rd) * (n - 1)), j = Math.round((Rd - yy) / (2 * Rd) * (n - 1)); return litoGrosor(p, L2[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, n - 1 - i))]); }, paso).mesh; litoLuz(disco, (x, y, z) => z, eMin);
     /* aro y disco juntos: dos colores en la misma pieza */
     out.push(LM('Tapa', solid(ring), C.negro), LM('Tapa: foto', disco, C.translucido));
   } else out.push(LM('Tapa', solid(K.subtract(mCyl(5, RoT, RoT, 0, 160), ranuraDe(Rt, 2, 6))), C.negro));
@@ -1617,14 +1718,28 @@ M('medallon', 'Medallón con nombre', 'Placa con forma, icono y texto.', PLACA({
 M('litofania', 'Litofanía', 'Foto que se ve al trasluz.', [img('img', 'Foto', 'foto', { hint: 'Foto o dibujo; lo blanco deja pasar la luz' }), num('ancho', 'Ancho', 100, 40, 180), num('eMin', 'Grosor mínimo', 0.8, 0.4, 2, 0.1), num('eMax', 'Grosor máximo', 3.2, 1.5, 6, 0.1), num('marco', 'Marco', 3, 0, 8), chk('invertir', 'Invertir', false)], p => gLitofania(p));
 const LITO_AJ = { eMax: 'eMax', eMin: 'eMin', precision: 'precision' };
 const reliPreset = v => Object.keys(LITO_REL).find(k => Object.keys(LITO_AJ).every(q => Math.abs(+v[q] - LITO_REL[k][q]) < 1e-6)) || 'personal';
-M('lamp-litofania', 'Lámpara de litofanía', 'Foto que se ve al encender: cilindro, cubo o cónica, con el kit de luz MH001, una vela LED de té o una tira LED USB.', [
-  sel('tipo', 'Tipo de lámpara', 'A', { A: 'A · Cilindro con tapa', B: 'B · Cilindro con foto en la tapa', C: 'C · Cubo de 4 caras', D: 'D · Cónica con pie' }),
-  num('alto', 'Alto de la foto', 120, 60, 180, 5), num('ancho', 'Ancho (diámetro o lado)', 90, 80, 150, 1),
+const LUZ_SI = q => q.tipo !== 'E' && q.tipo !== 'F';
+M('lamp-litofania', 'Lámpara de litofanía', 'Foto que se ve al encender: cilindro, cubo, cónica, esfera o tulipa, con el kit de luz MH001, una vela LED de té, una tira LED USB o una bombilla LED.', [
+  sel('tipo', 'Tipo de lámpara', 'A', { A: 'A · Cilindro con tapa', B: 'B · Cilindro con foto en la tapa', C: 'C · Cubo de 4 caras', D: 'D · Cónica con pie', E: 'E · Esfera o globo (bola de Navidad, mesa, techo)', F: 'F · Tulipa (pantalla para arpa o portalámparas)' }),
+  sel('esfera', 'Forma de partida', 'bola', { bola: 'Bola de Navidad · 63,5 mm', mesa: 'Globo de mesa · 120 mm (sobre el MH001)', techo325: 'Globo de techo 6″ · soporte de 3¼″', techo225: 'Globo de techo · soporte de 2¼″', colgante: 'Globo colgante grande · 180 mm', personal: 'Personalizada' },
+    { show: q => q.tipo === 'E', alCambiar: v => { const e = LITO_ESF[v.esfera]; if (!e) return []; Object.assign(v, { diam: e.diam, boca: e.boca, cuello: e.cuello, labio: e.labio, banda: e.banda, bocaArriba: e.arriba }); return ['diam', 'boca', 'cuello', 'labio', 'banda', 'bocaArriba']; } }),
+  num('diam', 'Diámetro de la esfera', 63.5, 40, 250, 0.5, { show: q => q.tipo === 'E' }),
+  num('banda', 'Alto de la foto (grados)', 90, 20, 170, 5, { unit: '°', show: q => q.tipo === 'E' }),
+  num('boca', 'Hueco de la boca', 24, 8, 120, 0.5, { show: q => q.tipo === 'E' }),
+  num('cuello', 'Alto del cuello de la boca', 8, 0, 40, 1, { show: q => q.tipo === 'E' }),
+  sel('labio', 'Borde del cuello', 'recto', { recto: 'Recto', reborde: 'Con reborde (para tornillos del soporte)' }, { show: q => q.tipo === 'E' }),
+  chk('bocaArriba', 'Boca arriba (si no, abajo)', true, { show: q => q.tipo === 'E' }),
+  num('diamAbajo', 'Diámetro de abajo', 140, 80, 250, 1, { show: q => q.tipo === 'F' }), num('diamArriba', 'Diámetro de arriba', 90, 50, 250, 1, { show: q => q.tipo === 'F' }),
+  sel('montaje', 'Montaje', 'e27', { e27: 'Portalámparas E27 (anillo de 40 mm)', e14: 'Portalámparas E14 (anillo de 29 mm)', arpa: 'Arpa de lámpara (varilla de 1/4″)', otro: 'Otro (pon la medida)' },
+    { show: q => q.tipo === 'F', alCambiar: v => { const d = { e27: 40.5, e14: 29, arpa: 7.5 }[v.montaje]; if (d) v.montajeD = d; return ['montajeD']; } }),
+  num('montajeD', 'Agujero del montaje', 40.5, 4, 60, 0.5, { show: q => q.tipo === 'F' }),
+  num('alto', 'Alto de la foto', 120, 60, 220, 5, { show: q => q.tipo !== 'E' }), num('ancho', 'Ancho (diámetro o lado)', 90, 80, 150, 1, { show: LUZ_SI }),
   sel('partes', 'Lienzo lateral', '1', { 1: 'Completo (una foto alrededor)', 2: '2 partes', 3: '3 partes', 4: '4 partes' }, { show: q => q.tipo !== 'C' }),
-  sel('luz', 'Luz', 'mh001', { mh001: 'Kit de luz MH001 (disco LED con USB)', vela: 'Vela LED de té (de pilas)', tira: 'Tira LED USB en espiral' }),
-  sel('tiraAncho', 'Ancho de la tira LED', 10, { 5: '5 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm' }, { show: q => q.luz === 'tira' }),
-  num('tiraD', 'Diámetro del cilindro de la tira', 30, 16, 60, 1, { show: q => q.luz === 'tira' }),
-  num('velaD', 'Diámetro de la vela', 38, 30, 45, 0.5, { show: q => q.luz === 'vela' }),
+  sel('luz', 'Luz', 'mh001', { mh001: 'Kit de luz MH001 (disco LED con USB)', vela: 'Vela LED de té (de pilas)', tira: 'Tira LED USB en espiral' }, { show: LUZ_SI }),
+  sel('tiraAncho', 'Ancho de la tira LED', 10, { 5: '5 mm', 8: '8 mm', 10: '10 mm', 12: '12 mm' }, { show: q => LUZ_SI(q) && q.luz === 'tira' }),
+  num('tiraD', 'Diámetro del cilindro de la tira', 30, 16, 60, 1, { show: q => LUZ_SI(q) && q.luz === 'tira' }),
+  num('velaD', 'Diámetro de la vela', 38, 30, 45, 0.5, { show: q => LUZ_SI(q) && q.luz === 'vela' }),
+  chk('prueba', 'Solo la prueba de encaje (pieza pequeña para probar la luz o el soporte)', false),
   chk('imanes', 'Imanes en la tapa (cubo)', false, { show: q => q.tipo === 'C' && q.luz !== 'tira' }),
   num('imanD', 'Diámetro del imán', 8, 2, 10, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }), num('imanH', 'Alto del imán', 2, 1, 5, 0.5, { show: q => q.tipo === 'C' && q.luz !== 'tira' && q.imanes }),
   { k: 'capas', label: 'Capas de contenido', type: 'lienzo', nuevo: d => [{ t: 'img', seg: 0, auto: true, img: d('foto') }, { t: 'img', seg: 9, auto: true, img: d('foto') }] },
@@ -1637,6 +1752,7 @@ M('lamp-litofania', 'Lámpara de litofanía', 'Foto que se ve al encender: cilin
   cnt('muestreo', 'Resolución de muestreo de imagen', 3000, 500, 6000, { unit: 'px' }),
   cnt('brillo', 'Brillo', 0, -50, 50, { unit: '%' }), cnt('contraste', 'Contraste', 0, -50, 50, { unit: '%' }), num('gamma', 'Gamma', 1, 0.4, 2.5, 0.1, { unit: '' }),
   num('suavizado', 'Suavizado', 0, 0, 2, 0.1), chk('invertir', 'Invertir imagen', false),
+  sel('mejora', 'Mejora automática de la foto', 'no', { no: 'Apagada', suave: 'Suave', equilibrada: 'Equilibrada', fuerte: 'Fuerte', auto: 'Auto (fotos pequeñas o apagadas)' }),
   num('holgura', 'Holgura de encaje', 0.2, 0.1, 0.5, 0.05),
 ], p => gLitoLampara(p));
 
@@ -1863,5 +1979,5 @@ const CATEGORIES = [
   { id: 'colorear', name: 'Colorear', icon: '🖍️', desc: 'Para pintar a partir de cualquier dibujo, y puzles.', models: ['col-relieve', 'col-hundida-forma', 'col-hundida-offset', 'col-2partes', 'puzzle', 'multipartes'] },
   { id: 'oficina', name: 'Oficina', icon: '✏️', desc: 'Portalápices, marcapáginas, tarjetas y placas.', models: ['portalapices', 'mp-floral', 'mp-elegante', 'mp-geometrico', 'mp-imagen', 'sello-molde-img', 'sello-molde-txt', 'cuadro', 'tarjeta', 'tarjeta-tela', 'soporte-tarjetas', 'portaboli', 'organizador-hex', 'placa-prof', 'rascar', 'panuelos', 'mp-silueta', 'cuadro-tela'] },
 ];
-return { MODELS, CATEGORIES, C, LITO: { pinta: litoPinta, segs: litoSegs } };
+return { MODELS, CATEGORIES, C, LITO: { pinta: litoPinta, segs: litoSegs, imgTam: litoImgTam } };
 })();

@@ -139,3 +139,9 @@ button{font:inherit;cursor:pointer}
 .lz-row input[type=range]{width:100%;accent-color:var(--acc)}
 .lz-row input[type=text],.lz-row select{width:100%}
 .lz-acc .ghost{padding:6px 10px}
+
+#viewer.noche{background:radial-gradient(circle at 50% 45%,#2a2622,#0d0c0b 70%)}
+#btn-luz.on{background:#f3c969;color:#2b2d42}
+.guardar{display:flex;gap:8px;margin:10px 0 4px}
+.lz-rec{margin:6px 0}.lz-rec summary{cursor:pointer;font-weight:600}
+.guardar .btn{display:inline-flex;align-items:center;padding:7px 12px;border-radius:9px;border:1px solid var(--line);font-size:13px;cursor:pointer;font-weight:600;margin:0}
