@@ -6,10 +6,12 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 
 ## Qué incluye
 
-- **Más de 150 modelos** en 17 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, cortadores y sellos, letreros, chapas, para colorear y oficina.
+- **171 modelos** en 18 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, chapas, para colorear y oficina.
 - **Vista previa 3D** que se actualiza mientras editas. El cálculo va en segundo plano (Web Worker), así que la página no se congela con los modelos pesados.
 - **Descarga en STL y 3MF**. El 3MF lleva cada color como una pieza separada, para imprimir multicolor (AMS/MMU) o hacer cambios de filamento. El STL une todas las piezas en un único sólido cerrado.
 - **Geometría 3D real con [Manifold](https://github.com/elalish/manifold)** (WebAssembly): uniones y restas de sólidos que siempre dan mallas válidas. El abrelatas, por ejemplo, es una sola pieza con la ranura restada en 3D.
+- **Proyecto de Bambu Studio** en las lámparas de litofanía: cada pieza sale en su placa, para la A1 o la P2S, con el relleno al 100 % en las piezas con foto y los soportes activados solo en las que los necesitan.
+- **Deshacer y rehacer** (Ctrl + Z / Ctrl + Y), **guardar y abrir el diseño** en un archivo `.t3d.json` y **Mis medidas** (se guardan en el navegador).
 - **Buscador y listado completo** en *Modelos*, con filtro por categoría.
 - **Favoritos**: se guardan en el navegador.
 - **Herramientas**:
@@ -17,7 +19,24 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
   - Generador de códigos QR (PNG o SVG)
   - Archivos de prueba: tolerancias, cubo de calibración, puentes, roscas y tamaño de chapa
 
-Todo se calcula en el navegador. No hay servidor, cuentas ni base de datos, y las imágenes que subes no salen de tu ordenador.
+Los modelos se calculan en el navegador, sin cuentas, y las imágenes que subes para un modelo no salen de tu ordenador. Solo el apartado *Cosas a mejorar* envía datos a un servidor (ver más abajo).
+
+## Litofanías
+
+Fotos en relieve que se ven al encender la luz.
+
+- **Lámpara de litofanía** (en *Lámparas*): cilindro, cilindro con foto en la tapa, cubo y cónica con pie.
+- **Formas con foto** (sección propia, 14 modelos): esfera o globo, globo de fondo plano, media esfera, tulipa, jarrón, campana, calabaza, lámpara moderna, columnas poligonal, helicoidal y de anillos, y paneles curvo, ondulado y esculpido.
+
+**Luz:** kit MH001, vela LED de té o tira LED USB. Las formas de tubo también se pueden hacer para colgar. Con bombilla, usa solo LED de poco calor.
+
+**Editor de capas:** varias fotos y textos por parte, recorte, posición y tamaño exactos, alinear, ordenar arrastrando, ocultar, brillo, contraste, desenfoque y opacidad por capa, biblioteca de dibujos, patrones que dan la vuelta sin corte, collages por ocasión, huecos para poner la foto después y exportar el dibujo en PNG.
+
+**Vista previa encendida:** aproxima la luz que pasa según el grosor. No es el resultado exacto.
+
+**Soportes:** la media esfera y las dos mitades de los globos los necesitan por dentro, y el proyecto de Bambu ya los lleva activados. En las demás, el relieve y la forma se limitan a 45° para imprimir sin soportes; si unas medidas pasan de ahí, la nota del modelo lo avisa.
+
+**Prueba de encaje:** una casilla saca solo la pieza que encaja en la luz o en el soporte, para probarla antes de imprimir todo.
 
 ## Probarla en local
 
@@ -52,6 +71,7 @@ public/
 │   │                   roscas, sólidos 3D con Manifold, miniaturas y exportación STL / 3MF
 │   ├── models.js       catálogo de categorías y generadores de cada modelo
 │   ├── engine.js       trabajos pesados: generar, miniatura, ZIP de descarga, comprobación
+│   ├── bambu.js        proyecto 3MF de Bambu Studio con cada pieza en su placa
 │   ├── worker.js       Web Worker que ejecuta engine.js en segundo plano
 │   └── app.js          interfaz, navegación, herramientas y visor 3D
 └── vendor/manifold/    Manifold (WebAssembly), copiado con tools/vendor-manifold.sh
@@ -87,6 +107,8 @@ Los generadores deben comprobar `K.hasCSG()` y tener un camino por capas por si 
 1. En `models.js`, escribe una función generadora que reciba los parámetros y devuelva las piezas (una por color). Puede devolver máscaras 2D con altura (`L(...)`) o mallas ya hechas (`LM(...)`).
 2. Registra el modelo en `MODELS` con su nombre, descripción y parámetros.
 3. Añade su id a la categoría que quieras en `CATEGORIES`.
+
+Para una forma nueva de litofanía de tipo tubo, añade su radio en `litoForma`, sus medidas en `LITO_FORMAS` y regístrala con `litoModelo`: la base, la tapa, la foto y las placas salen solas.
 
 ## Librerías
 
