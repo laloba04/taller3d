@@ -623,7 +623,22 @@ function unionMeshes(meshes) {
 
 /* ---------- miniatura (vista superior de las capas) ---------- */
 function hex(c) { const n = parseInt(String(c || '#cccccc').slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+/* miniatura de una litofanía: la pieza con la foto, de frente y encendida */
+function thumbLuz(r, W, H) {
+  const cv = mkCanvas(W, H), x = cv.getContext('2d'); x.fillStyle = '#1b1815'; x.fillRect(0, 0, W, H); const g = typeof r.frente === 'number' ? r.frente : -Math.PI / 2, ca = Math.cos(-Math.PI / 2 - g), sa = Math.sin(-Math.PI / 2 - g), t = r.frente === 'arriba' ? 1.15 : 0.28, ct = Math.cos(t), st = Math.sin(t);
+  const ls = r.layers.filter(L => L.mesh && L.mesh.luz), Q = [], tr = []; let ox = 0;
+  ls.slice(0, 2).forEach((L, li) => { const P = L.mesh.pos, n = P.length / 3, o = new Float32Array(P.length); let cx = 0, cy = 0, a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (let i = 0; i < P.length; i += 3) { a = Math.min(a, P[i]); b = Math.max(b, P[i]); c = Math.min(c, P[i + 1]); d = Math.max(d, P[i + 1]); } cx = (a + b) / 2; cy = (c + d) / 2; const an = Math.hypot(b - a, d - c) * 0.75 * li;
+    for (let i = 0; i < n; i++) { const X = P[i * 3] - cx, Y = P[i * 3 + 1] - cy, Z = P[i * 3 + 2], u = X * ca - Y * sa, v = X * sa + Y * ca; o[i * 3] = u + an; o[i * 3 + 1] = Z * ct + v * st; o[i * 3 + 2] = Z * st - v * ct; } Q.push([o, L.mesh.idx, L.mesh.luz]); });
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const [o] of Q) for (let i = 0; i < o.length; i += 3) { x0 = Math.min(x0, o[i]); x1 = Math.max(x1, o[i]); y0 = Math.min(y0, o[i + 1]); y1 = Math.max(y1, o[i + 1]); }
+  const s = Math.min((W - 24) / (x1 - x0), (H - 24) / (y1 - y0)); ox = W / 2 - (x0 + x1) / 2 * s; const oy = H / 2 + (y0 + y1) / 2 * s;
+  Q.forEach(([o, I, lz]) => { for (let k = 0; k < I.length; k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; if ((o[b] - o[a]) * (o[c + 1] - o[a + 1]) - (o[b + 1] - o[a + 1]) * (o[c] - o[a]) <= 0) continue; tr.push([o[a + 2] + o[b + 2] + o[c + 2], o, a, b, c, (lz[I[k]] + lz[I[k + 1]] + lz[I[k + 2]]) / 3]); } });
+  tr.sort((p, q) => p[0] - q[0]); x.lineWidth = 0.6;
+  for (const [, o, a, b, c, l] of tr) { const nx = (o[b + 1] - o[a + 1]) * (o[c + 2] - o[a + 2]) - (o[b + 2] - o[a + 2]) * (o[c + 1] - o[a + 1]), nz = (o[b] - o[a]) * (o[c + 1] - o[a + 1]) - (o[b + 1] - o[a + 1]) * (o[c] - o[a]), ny = (o[b + 2] - o[a + 2]) * (o[c] - o[a]) - (o[b] - o[a]) * (o[c + 2] - o[a + 2]), v = (0.1 + 0.9 * l) * (0.62 + 0.38 * nz / (Math.hypot(nx, ny, nz) || 1));
+    x.fillStyle = x.strokeStyle = `rgb(${255 * v | 0},${209 * v | 0},${140 * v | 0})`; x.beginPath(); x.moveTo(ox + o[a] * s, oy - o[a + 1] * s); x.lineTo(ox + o[b] * s, oy - o[b + 1] * s); x.lineTo(ox + o[c] * s, oy - o[c + 1] * s); x.closePath(); x.fill(); x.stroke(); }
+  return cv;
+}
 function renderThumb(r, W = 240, H = 180) {
+  if (r.layers.some(L => L.mesh && L.mesh.luz)) return thumbLuz(r, W, H);
   const cv = mkCanvas(W, H); const x = cv.getContext('2d');
   const items = r.layers.filter(L => L.mask || L.mesh).sort((a, b) => (a.z1 ?? 0) - (b.z1 ?? 0));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const F = r.F;

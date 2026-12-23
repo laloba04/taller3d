@@ -193,8 +193,28 @@ function refreshVisibility(m) { const v = vals(m); for (const p of m.params) { i
 /* ---------- editor del lienzo (lámpara de litofanía): capas de imagen y texto por parte ----------
    Arrastrar mueve la capa, la rueda la amplía, y los controles de abajo giran, ordenan y borran.
    Las posiciones van en mm desde el centro de la parte, así no cambian al tocar el alto o el ancho. */
+/* dibujos propios en una caja de 100 × 100 */
+const DIBUJOS = {
+  d_calabaza: ['Calabaza', x => { x.ellipse(30, 60, 24, 32, 0, 0, 7); x.closePath(); x.moveTo(94, 60); x.ellipse(70, 60, 24, 32, 0, 0, 7); x.closePath(); x.rect(46, 8, 9, 18); }],
+  d_fantasma: ['Fantasma', x => { x.moveTo(15, 95); x.lineTo(15, 45); x.arc(50, 45, 35, Math.PI, 0); x.lineTo(85, 95); x.lineTo(73, 82); x.lineTo(61, 95); x.lineTo(50, 82); x.lineTo(39, 95); x.lineTo(27, 82); x.closePath(); x.moveTo(44, 44); x.arc(38, 44, 6, 0, 7); x.moveTo(68, 44); x.arc(62, 44, 6, 0, 7); }],
+  d_luna: ['Luna', x => { x.arc(50, 50, 45, 0.9, 5.4); x.quadraticCurveTo(30, 50, 78, 85.3); x.closePath(); }],
+  d_murcielago: ['Murciélago', x => { x.moveTo(50, 78); for (const [a, b, c, d] of [[42, 62, 30, 66], [18, 56, 0, 60], [2, 30, 22, 22], [26, 40, 41, 40], [42, 30, 41, 20], [46, 26, 50, 27], [54, 26, 59, 20], [58, 30, 59, 40], [74, 40, 78, 22], [98, 30, 100, 60], [82, 56, 70, 66], [58, 62, 50, 78]]) x.quadraticCurveTo(a, b, c, d); x.closePath(); }],
+  d_tarta: ['Tarta', x => { x.rect(10, 62, 80, 30); x.rect(22, 38, 56, 21); for (const c of [34, 50, 66]) { x.rect(c - 2.5, 20, 5, 16); x.moveTo(c + 3.5, 12); x.ellipse(c, 12, 3.5, 6, 0, 0, 7); } }],
+  d_globos: ['Globos', x => { for (const [a, b, r] of [[28, 30, 18], [72, 26, 18], [50, 48, 17]]) { x.moveTo(a + r, b); x.ellipse(a, b, r, r * 1.2, 0, 0, 7); x.closePath(); x.moveTo(a - 1, b + r * 1.2); x.lineTo(49, 97); x.lineTo(51, 97); x.lineTo(a + 1, b + r * 1.2); x.closePath(); } }],
+  d_regalo: ['Regalo', x => { x.rect(8, 32, 37, 14); x.rect(55, 32, 37, 14); x.rect(13, 50, 32, 44); x.rect(55, 50, 32, 44); x.moveTo(49, 29); x.bezierCurveTo(10, 28, 22, 0, 49, 29); x.closePath(); x.moveTo(51, 29); x.bezierCurveTo(90, 28, 78, 0, 51, 29); x.closePath(); }],
+  d_brindis: ['Copa', x => { x.moveTo(30, 6); x.lineTo(70, 6); x.bezierCurveTo(74, 45, 62, 55, 53, 57); x.lineTo(53, 86); x.lineTo(70, 94); x.lineTo(30, 94); x.lineTo(47, 86); x.lineTo(47, 57); x.bezierCurveTo(38, 55, 26, 45, 30, 6); x.closePath(); }],
+  d_anillos: ['Anillos', x => { for (const [a, b] of [[34, 60], [66, 60]]) for (const r of [30, 23]) { x.moveTo(a + r, b); x.arc(a, b, r, 0, 7); x.closePath(); } x.moveTo(34, 29); x.lineTo(24, 15); x.lineTo(29, 8); x.lineTo(39, 8); x.lineTo(44, 15); x.closePath(); }],
+  d_biberon: ['Biberón', x => { x.roundRect ? x.roundRect(28, 38, 44, 58, 10) : x.rect(28, 38, 44, 58); x.rect(25, 26, 50, 9); x.moveTo(36, 23); x.quadraticCurveTo(44, 18, 44, 8); x.arc(50, 8, 6, Math.PI, 0); x.quadraticCurveTo(56, 18, 64, 23); x.closePath(); }],
+  d_birrete: ['Birrete', x => { x.moveTo(50, 18); x.lineTo(98, 40); x.lineTo(50, 62); x.lineTo(2, 40); x.closePath(); x.moveTo(24, 54); x.lineTo(50, 66); x.lineTo(76, 54); x.lineTo(76, 74); x.quadraticCurveTo(50, 90, 24, 74); x.closePath(); x.rect(88, 48, 4, 30); }],
+  d_huevo: ['Huevo de Pascua', x => { x.moveTo(50, 3); x.bezierCurveTo(78, 3, 92, 90, 50, 97); x.bezierCurveTo(8, 90, 22, 3, 50, 3); x.closePath(); x.rect(18, 42, 64, 5); x.rect(16, 64, 68, 5); }],
+  d_vela: ['Vela', x => { x.rect(34, 42, 32, 52); x.rect(48.5, 32, 3, 8); x.moveTo(50, 4); x.bezierCurveTo(66, 22, 58, 32, 50, 32); x.bezierCurveTo(42, 32, 34, 22, 50, 4); x.closePath(); }] };
+const TEMAS = { 'Navidad': ['arbol', 'bola', 'campana', 'copo', 'galleta', 'lazo', 'd_regalo', 'd_vela', 'estrella'], 'Halloween': ['d_calabaza', 'd_fantasma', 'd_murcielago', 'd_luna'], 'Pascua': ['d_huevo', 'conejo', 'zanahoria', 'flor'], 'Cumpleaños y fiestas': ['d_tarta', 'd_globos', 'd_regalo', 'd_brindis', 'estrella', 'lazo'], 'Amor y boda': ['corazon', 'd_anillos', 'd_brindis', 'flor', 'casa'], 'Bebé': ['d_biberon', 'd_luna', 'conejo', 'estrella', 'nube'], 'Graduación': ['d_birrete', 'estrella', 'd_brindis'], 'En memoria': ['d_vela', 'nube', 'lazo_rosa', 'corazon'], 'Mascotas': ['huella', 'hueso', 'pez', 'loro', 'conejo'], 'Patrones de 360°': 'patrones', 'Todos': null };
+const PATRONES = { corazon: 'Corazones', estrella: 'Estrellas', copo: 'Copos', arbol: 'Árboles', flor: 'Flores', huella: 'Huellas', d_calabaza: 'Calabazas', rayas: 'Rayas', aros: 'Aros', puntos: 'Puntos', rombos: 'Rombos', ondas: 'Ondas', zigzag: 'Zigzag' };
+const OCASIONES = { 'Navidad': 'Feliz Navidad', 'Año Nuevo': 'Feliz Año Nuevo', 'Reyes': 'Felices Reyes', 'Cumpleaños': 'Feliz cumpleaños', 'Aniversario': 'Feliz aniversario', 'San Valentín': 'Te quiero', 'Boda': 'Nuestra boda', 'Bebé': 'Bienvenido, bebé', 'Comunión': 'Mi primera comunión', 'Graduación': '¡Lo conseguiste!', 'Jubilación': 'Feliz jubilación', 'Pascua': 'Felices Pascuas', 'Día de la madre': 'Feliz día, mamá', 'Día del padre': 'Feliz día, papá', 'Halloween': 'Feliz Halloween', 'En memoria': 'Siempre con nosotros', 'Amistad': 'Amigos para siempre' };
+/* parte, capa y paneles abiertos: se conservan al deshacer, que vuelve a crear el formulario */
+let seg = 0, sel = 0, bibAbierta = false, bibRelleno = true, bibTema = 'Navidad', colAbierto = false, ocasion = 'Cumpleaños', exAbierto = false, ajAbierto = false, propor = true;
 function lienzoEditor(m, p, v) {
-  const L = CAT.LITO; let seg = 0, sel = 0, cajas = [], drag = null, bibAbierta = false, bibRelleno = true;
+  const L = CAT.LITO; let cajas = [], drag = null;
   const capas = () => v[p.k] || (v[p.k] = []);
   const segBar = el('div', { class: 'chips lz-segs' }), cv = el('canvas', { class: 'lz-cv' }), ctl = el('div', { class: 'lz-ctl' });
   const hint = el('small', { class: 'pista' }, 'Arrastra para colocar y usa la rueda (o «Escala») para acercar. Lo oscuro sale más grueso y se ve más oscuro con la luz.');
@@ -226,10 +246,10 @@ function lienzoEditor(m, p, v) {
     const b0 = (t, fn, title) => { const b = el('button', { type: 'button', class: 'chip', title: title || t }, t); b.addEventListener('click', fn); return b; };
     add.append(b0('+ Hueco', hueco, 'Un recuadro para poner la foto más tarde'), b0('PNG', exportaPng, 'Guarda este dibujo como imagen PNG'));
     const bib = el('details', { class: 'lz-bib' }, el('summary', {}, '+ Dibujo de la biblioteca')); bib.open = bibAbierta; let relleno = bibRelleno;
-    const pon = () => { bib.querySelectorAll('div').forEach(n => n.remove()); const g = el('div', { class: 'lz-dibujos' }); for (const [k, n] of Object.entries(K.SHAPES)) { const b = el('button', { type: 'button', title: n }); const c = dibujo(k, 72, relleno); b.append(c); b.addEventListener('click', () => { const d = dims(); mete({ t: 'img', nombre: n, img: dibujo(k, 900, relleno), auto: false, w: Math.min(d.w, d.h) * 0.4 }); }); g.append(b); }
-      const t = el('button', { type: 'button', class: 'ghost' }, relleno ? 'Ver solo el contorno' : 'Ver rellenos'); t.addEventListener('click', () => { relleno = bibRelleno = !relleno; pon(); }); bib.append(el('div', { class: 'btnrow' }, t), g); };
+    const pon = () => { bib.querySelectorAll('div').forEach(n => n.remove()); const g = el('div', { class: 'lz-dibujos' }); const nom = k => DIBUJOS[k] ? DIBUJOS[k][0] : K.SHAPES[k]; if (TEMAS[bibTema] === 'patrones') { for (const [k, n] of Object.entries(PATRONES)) { const b = el('button', { type: 'button', class: 'ghost' }, n); b.addEventListener('click', () => patron(k)); g.append(b); } g.classList.add('lz-pats'); } else for (const [k, n] of (TEMAS[bibTema] || [...Object.keys(K.SHAPES), ...Object.keys(DIBUJOS)]).map(k => [k, nom(k)])) { const b = el('button', { type: 'button', title: n }); const c = dibujo(k, 72, relleno); b.append(c); b.addEventListener('click', () => { const d = dims(); mete({ t: 'img', nombre: n, img: dibujo(k, 900, relleno), auto: false, w: Math.min(d.w, d.h) * 0.4 }); }); g.append(b); }
+      const t = el('button', { type: 'button', class: 'ghost' }, relleno ? 'Ver solo el contorno' : 'Ver rellenos'); t.addEventListener('click', () => { relleno = bibRelleno = !relleno; pon(); }); const tm = el('select', {}); for (const n of Object.keys(TEMAS)) tm.append(el('option', { value: n }, n)); tm.value = bibTema; tm.addEventListener('change', () => { bibTema = tm.value; pon(); }); bib.append(el('div', { class: 'btnrow' }, tm, t), g); };
     bib.addEventListener('toggle', () => { bibAbierta = bib.open; if (bib.open && !bib.querySelector('.lz-dibujos')) pon(); }); if (bib.open) pon();
-    ctl.append(add, bib, listaCapas());
+    ctl.append(add, bib, panelCollage(), listaCapas());
     if (!l || (l.seg || 0) !== seg) { ctl.append(el('small', { class: 'pista' }, capas().some(c => (c.seg || 0) === seg) ? 'Toca una capa en el dibujo para editarla.' : 'Esta parte está vacía: sale lisa y deja pasar la luz.')); return; }
     const fila = (label, input) => el('div', { class: 'lz-row' }, el('span', {}, label), input);
     const rango = (min, max, step, val, fn) => { const r = el('input', { type: 'range', min, max, step, value: val }); r.addEventListener('input', () => { fn(+r.value); draw(); }); r.addEventListener('change', () => schedule()); return r; };
@@ -251,6 +271,16 @@ function lienzoEditor(m, p, v) {
     }
     ctl.append(fila('Giro', rango(-180, 180, 1, +l.rot || 0, x => { fija(l); l.rot = x; })));
     if (l.hueco) ctl.append(el('small', { class: 'pista' }, 'Este hueco no se imprime. Pulsa «Cambiar imagen» para poner la foto.'));
+    const cj = cajas.find(c => c.i === sel);
+    if (cj) { const ex = el('details', { class: 'lz-rec' }, el('summary', {}, 'Posición y tamaño exactos')); ex.open = exAbierto; ex.addEventListener('toggle', () => { exAbierto = ex.open; });
+      const nu = (t, val, fn) => { const i = el('input', { type: 'number', step: 0.5, value: Math.round(val * 10) / 10 }); i.addEventListener('change', () => { const x = +i.value; if (!isFinite(x)) return; fija(l); fn(x); changed(); }); return el('label', {}, t, i); };
+      const g = el('div', { class: 'lz-num' }, nu('Izq./dcha. (mm)', l.auto ? 0 : +l.cx || 0, x => { l.cx = x; }), nu('Arriba/abajo (mm)', l.auto ? 0 : +l.cy || 0, x => { l.cy = x; }));
+      if (l.t === 'img') { g.append(nu('Ancho (mm)', cj.w, x => { if (x < 1) return; if (!propor) l.estira = (+l.estira || 1) * l.w / x; l.w = x; }), nu('Alto (mm)', cj.h, x => { if (x < 1) return; const h0 = l.w * L.imgTam(l)[1] / L.imgTam(l)[0] * (+l.estira || 1); if (propor) l.w *= x / h0; else l.estira = (+l.estira || 1) * x / h0; }));
+        const ck = el('input', { type: 'checkbox' }); ck.checked = propor; ck.addEventListener('change', () => { propor = ck.checked; if (propor && l.estira) { delete l.estira; changed(); } }); ex.append(g, el('label', { class: 'lz-ck' }, ck, 'Mantener la proporción')); } else ex.append(g);
+      ctl.append(ex); }
+    const aj = el('details', { class: 'lz-rec' }, el('summary', {}, 'Ajustes de esta capa')); aj.open = ajAbierto; aj.addEventListener('toggle', () => { ajAbierto = aj.open; });
+    if (l.t === 'img') aj.append(fila('Brillo', rango(-100, 100, 1, +l.brillo || 0, x => { l.brillo = x; })), fila('Contraste', rango(-100, 100, 1, +l.contraste || 0, x => { l.contraste = x; })), fila('Desenfoque', rango(0, 5, 0.1, +l.desenfoque || 0, x => { l.desenfoque = x; })));
+    aj.append(fila('Opacidad', rango(0, 100, 1, l.opac == null ? 100 : +l.opac, x => { l.opac = x; })), (() => { const b = el('button', { type: 'button', class: 'ghost' }, 'Quitar ajustes'); b.addEventListener('click', () => { for (const k of ['brillo', 'contraste', 'desenfoque', 'opac']) delete l[k]; changed(); }); return b; })()); ctl.append(aj);
     const al = el('div', { class: 'lz-alin' }); for (const [ay, ny] of [[-1, 'arriba'], [0, 'en medio'], [1, 'abajo']]) for (const [ax, nx] of [[-1, 'a la izquierda'], [0, 'en el centro'], [1, 'a la derecha']]) { const b = el('button', { type: 'button', title: 'Alinear ' + ny + ' ' + nx, 'aria-label': 'Alinear ' + ny + ' ' + nx }, ['↖↑↗', '←•→', '↙↓↘'][ay + 1][ax + 1]); b.addEventListener('click', () => alinea(ax, ay)); al.append(b); }
     ctl.append(fila('Alinear', al));
     const bt = (txt, fn, title) => { const b = el('button', { type: 'button', class: 'ghost', title: title || txt }, txt); b.addEventListener('click', () => { fn(); changed(); }); return b; };
@@ -266,15 +296,42 @@ function lienzoEditor(m, p, v) {
   function ponFoto(l, im) { if (l.hueco) { const q = l.img.width / l.img.height, r = im.width / im.height; l.recorte = r > q ? [(1 - q / r) / 2, 0, (1 + q / r) / 2, 1] : [0, (1 - r / q) / 2, 1, (1 + r / q) / 2]; delete l.hueco; } l.img = im; }
   function mete(l) { capas().push({ seg, cx: 0, cy: 0, rot: 0, ...l }); sel = capas().length - 1; changed(); }
   /* biblioteca: dibujos propios de Taller 3D (las siluetas de la web) */
-  function dibujo(k, px, relleno) { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'), m = px * 0.88; x.fillStyle = x.strokeStyle = '#111'; x.lineJoin = 'round'; x.beginPath(); K.shapePath(x, k, px / 2, px / 2, k === 'pez' || k === 'hueso' ? m : m * 0.86, k === 'pez' || k === 'hueso' ? m * 0.55 : m); if (relleno) x.fill(); else { x.lineWidth = px * 0.07; x.stroke(); x.globalCompositeOperation = 'destination-out'; x.fill(); } return c; }
-  function hueco() { const d = dims(), c = document.createElement('canvas'), w = d.w * 0.6, h = d.h * 0.7, k = 600 / Math.max(w, h); c.width = Math.round(w * k); c.height = Math.round(h * k); const x = c.getContext('2d'); x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = '#888'; x.lineWidth = 8; x.setLineDash([28, 18]); x.strokeRect(6, 6, c.width - 12, c.height - 12); x.setLineDash([]); x.fillStyle = '#555'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `bold ${Math.min(c.width / 6, c.height / 3)}px sans-serif`; x.fillText('Tu foto', c.width / 2, c.height / 2); mete({ t: 'img', img: c, auto: false, w, hueco: true }); }
+  function dibujo(k, px, relleno) { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'), m = px * 0.88; x.fillStyle = x.strokeStyle = '#111'; x.lineJoin = 'round'; x.beginPath(); if (DIBUJOS[k]) { x.translate(px * 0.06, px * 0.06); x.scale(px * 0.0088, px * 0.0088); DIBUJOS[k][1](x); x.setTransform(1, 0, 0, 1, 0, 0); } else K.shapePath(x, k, px / 2, px / 2, k === 'pez' || k === 'hueso' ? m : m * 0.86, k === 'pez' || k === 'hueso' ? m * 0.55 : m); if (relleno) x.fill(DIBUJOS[k] ? 'evenodd' : 'nonzero'); else { x.lineWidth = px * 0.07; x.stroke(); x.globalCompositeOperation = 'destination-out'; x.fill(); } return c; }
+  function hueco() { const d = dims(); mete(capaHueco(d.w * 0.6, d.h * 0.7)); }
+  function capaHueco(w, h, mas = {}) { const c = document.createElement('canvas'), k = 600 / Math.max(w, h); c.width = Math.round(w * k); c.height = Math.round(h * k); const x = c.getContext('2d'); x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = '#888'; x.lineWidth = 8; x.setLineDash([28, 18]); x.strokeRect(6, 6, c.width - 12, c.height - 12); x.setLineDash([]); x.fillStyle = '#555'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `bold ${Math.min(c.width / 6, c.height / 3)}px sans-serif`; x.fillText('Tu foto', c.width / 2, c.height / 2); return { t: 'img', seg, img: c, auto: false, w, cx: 0, cy: 0, rot: 0, hueco: true, ...mas }; }
+  /* cambia todo lo que hay en esta parte por otras capas (se puede deshacer) */
+  function cambiaParte(ls) { const a = capas(), otras = a.filter(l => (l.seg || 0) !== seg); a.length = 0; a.push(...otras, ...ls); sel = a.findIndex(l => l.hueco && (l.seg || 0) === seg); changed(); }
+  /* en una vuelta completa solo se ve de frente un tercio: el collage va en el centro */
+  const zona = () => { const d = dims(), una = L.segs(v).n === 1 && !L.segs(v).redonda && seg !== TAPA && !'QRS'.includes(v.tipo), r = d.redonda || seg === TAPA ? 0.68 : 1; return { w: Math.min(d.w * (una ? 0.62 : 0.94) * r, d.h * 2.6), h: d.h * 0.94 * r }; };
+  function collage(n, titulo) { const z = zona(), hu = z.h * 0.6, g = z.w * 0.05, wu = Math.min((z.w - g * (n - 1)) / n, hu * (n === 1 ? 1.4 : 1.1)), t = (texto, cy, tam, fuente) => ({ t: 'txt', seg, texto, fuente, tam: Math.min(tam, z.w * 1.5 / Math.max(6, texto.length)), cx: 0, cy, rot: 0 });
+    cambiaParte([...Array.from({ length: n }, (_, i) => capaHueco(wu, hu, { cx: (i - (n - 1) / 2) * (wu + g) })), t(titulo, -z.h * 0.41, z.h * 0.13, 'pacifico'), t('Tu dedicatoria', z.h * 0.41, z.h * 0.08, 'fredoka')]); }
+  /* plantillas propias: guardan la colocación (en proporción) y convierten las fotos en huecos */
+  const leePl = () => { try { return JSON.parse(localStorage.getItem('t3d-collages') || '{}'); } catch (e) { return {}; } }, guardaPl = o => { try { localStorage.setItem('t3d-collages', JSON.stringify(o)); } catch (e) { showErr('Este navegador no deja guardar plantillas.'); } };
+  function hazPlantilla() { const d = dims(); return capas().map((l, i) => [l, i]).filter(([l]) => (l.seg || 0) === seg && !l.oculta).map(([l, i]) => { const c = cajas.find(c => c.i === i) || { w: d.w / 2, h: d.h / 2 }, o = { cx: (+l.cx || 0) / d.w, cy: (+l.cy || 0) / d.h, rot: +l.rot || 0 }; return l.t === 'txt' ? { ...o, texto: l.texto, fuente: l.fuente, tam: l.tam / d.h } : { ...o, w: Math.min(d.w, c.w) / d.w, h: Math.min(d.h, c.h) / d.h }; }); }
+  function usaPlantilla(p) { const d = dims(); cambiaParte(p.map(o => { const b = { cx: o.cx * d.w, cy: o.cy * d.h, rot: o.rot }; return o.texto != null ? { t: 'txt', seg, texto: o.texto, fuente: o.fuente, tam: o.tam * d.h, ...b } : capaHueco(o.w * d.w, o.h * d.h, b); })); }
+  function panelCollage() { const de = el('details', { class: 'lz-bib' }, el('summary', {}, 'Collages por ocasión')); de.open = colAbierto; de.addEventListener('toggle', () => { colAbierto = de.open; });
+    const oc = el('select', {}); for (const n of Object.keys(OCASIONES)) oc.append(el('option', { value: n }, n)); oc.value = ocasion; oc.addEventListener('change', () => { ocasion = oc.value; });
+    const b = (t, fn) => { const x = el('button', { type: 'button', class: 'ghost' }, t); x.addEventListener('click', fn); return x; };
+    const mias = leePl(), nm = el('input', { type: 'text', placeholder: 'Nombre de tu plantilla', maxlength: 40 });
+    de.append(el('small', { class: 'pista' }, 'Cambia lo que haya en esta parte. Si no te gusta, pulsa Deshacer.'), oc, el('div', { class: 'btnrow' }, b('1 foto', () => collage(1, OCASIONES[ocasion])), b('2 fotos', () => collage(2, OCASIONES[ocasion])), b('3 fotos', () => collage(3, OCASIONES[ocasion]))));
+    for (const n of Object.keys(mias)) de.append(el('div', { class: 'btnrow lz-pl' }, el('span', {}, n), b('Usar', () => usaPlantilla(mias[n])), b('Borrar', () => { delete mias[n]; guardaPl(mias); controles(); })));
+    de.append(el('div', { class: 'btnrow' }, nm, b('Guardar como plantilla', () => { const n = nm.value.trim(); if (!n) return nm.focus(); mias[n] = hazPlantilla(); guardaPl(mias); controles(); }))); return de; }
+  /* patrones que dan la vuelta sin que se note la unión: siempre entra un número entero de repeticiones */
+  function patron(k) { const d = dims(), e = Math.min(2400 / d.w, 1600 / d.h), c = document.createElement('canvas'); c.width = Math.round(d.w * e); c.height = Math.round(d.h * e); const x = c.getContext('2d'), W = c.width, H = c.height, n = Math.max(2, 2 * Math.round(d.w / 44)), p = W / n, m = Math.max(1, Math.round(H / p)), q = H / m; x.strokeStyle = x.fillStyle = '#555'; x.lineWidth = p * 0.13; x.beginPath();
+    if (k === 'rayas') for (let i = 0; i < n; i++) x.rect((i + 0.25) * p, 0, p / 2, H);
+    else if (k === 'aros') for (let j = 0; j < m * 2; j++) x.rect(0, (j + 0.3) * q / 2, W, q * 0.2);
+    else if (k === 'puntos') for (let j = 0; j <= m * 2; j++) for (let i = -1; i <= n; i++) { const X = (i + (j % 2 ? 0.5 : 0) + 0.25) * p, Y = (j + 0.5) * q / 2; x.moveTo(X + p * 0.15, Y); x.arc(X, Y, p * 0.15, 0, 7); }
+    else if (k === 'rombos') { for (let i = -2 * m - 2; i <= n + 2 * m + 2; i++) { x.moveTo(i * p, 0); x.lineTo((i + m) * p, H); x.moveTo(i * p, 0); x.lineTo((i - m) * p, H); } x.stroke(); x.beginPath(); }
+    else if (k === 'ondas' || k === 'zigzag') { for (let j = 0; j <= m * 2; j++) for (let X = -12; X <= W + 12; X += 2) { const u = (X / p + 1) % 1, y = (j + 0.5) * q / 2 + p * 0.16 * (k === 'ondas' ? Math.sin(2 * Math.PI * u) : 4 * Math.abs(u - 0.5) - 1); X > -12 ? x.lineTo(X, y) : x.moveTo(X, y); } x.stroke(); x.beginPath(); }
+    else { for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const o = dibujo(k, Math.max(24, Math.round(p * 0.7)), true); x.globalAlpha = 0.8; const X = (i + (j % 2 ? 0.5 : 0)) * p; for (const Z of X + p > W ? [X, X - W] : [X]) x.drawImage(o, Z + p * 0.15, (j + 0.5) * q - p * 0.35, p * 0.7, p * 0.7); } }
+    x.fill(); mete({ t: 'img', nombre: 'Patrón: ' + PATRONES[k], img: c, auto: false, w: d.w }); }
   async function exportaPng() { const d = dims(), W = Math.min(4000, Math.round(d.w * 12)), c = document.createElement('canvas'); c.width = W; c.height = Math.max(1, Math.round(W * d.h / d.w)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); L.pinta(x, capas().filter(l => !l.hueco), seg, 0, 0, c.width, c.height, d.w, d.h, 4000);
     c.toBlob(async b => { $('#dl-msg').textContent = await saveFile(m.id + (seg === TAPA ? '-tapa' : L.segs(v).n > 1 ? '-parte-' + (seg + 1) : '') + '.png', b); }, 'image/png'); }
   /* tamaño en mm que ocupa la capa ya girada, para alinearla al borde */
   function alinea(ax, ay) { const l = capas()[sel], c = cajas.find(c => c.i === sel), d = dims(); if (!l || !c) return; fija(l); const a = (+l.rot || 0) * Math.PI / 180, w = Math.abs(c.w * Math.cos(a)) + Math.abs(c.h * Math.sin(a)), h = Math.abs(c.w * Math.sin(a)) + Math.abs(c.h * Math.cos(a)); l.cx = Math.round(ax * (d.w - w) / 2 * 10) / 10; l.cy = Math.round(ay * (d.h - h) / 2 * 10) / 10; changed(); }
   /* lista de capas de esta parte (la de arriba, delante): se arrastra para ordenarlas */
   function listaCapas() { const a = capas(), ids = a.map((l, i) => i).filter(i => (a[i].seg || 0) === seg).reverse(); if (!ids.length) return ''; const ul = el('div', { class: 'lz-lista' });
-    for (const i of ids) { const l = a[i], f = el('div', { class: 'lz-capa' + (i === sel ? ' on' : ''), 'data-i': i }, el('b', { title: 'Arrastra para ordenar' }, '⠿'), el('span', {}, l.t === 'txt' ? 'Texto: ' + (l.texto || '') : l.hueco ? 'Hueco para foto' : l.nombre || 'Imagen')); let y0 = 0, mov = false;
+    for (const i of ids) { const l = a[i], f = el('div', { class: 'lz-capa' + (i === sel ? ' on' : ''), 'data-i': i }, el('b', { title: 'Arrastra para ordenar' }, '⠿'), el('span', {}, l.t === 'txt' ? 'Texto: ' + (l.texto || '') : l.hueco ? 'Hueco para foto' : l.nombre || 'Imagen')); const ojo = el('button', { type: 'button', title: l.oculta ? 'Mostrar esta capa' : 'Ocultar esta capa (no se imprime)', 'aria-label': l.oculta ? 'Mostrar capa' : 'Ocultar capa' }, l.oculta ? '🚫' : '👁'); for (const q of ['pointerdown', 'pointerup']) ojo.addEventListener(q, e => e.stopPropagation()); ojo.addEventListener('click', () => { if (l.oculta) delete l.oculta; else l.oculta = true; changed(); }); f.append(ojo); if (l.oculta) f.classList.add('oculta'); let y0 = 0, mov = false;
       f.addEventListener('pointerdown', e => { y0 = e.clientY; mov = false; f.setPointerCapture(e.pointerId); });
       const bajo = e => { const o = document.elementFromPoint(e.clientX, e.clientY), r = o && o.closest('.lz-capa'); return r && ul.contains(r) ? r : null; };
       f.addEventListener('pointermove', e => { if (!f.hasPointerCapture(e.pointerId)) return; if (Math.abs(e.clientY - y0) > 5) mov = true; ul.querySelectorAll('.lz-capa').forEach(r => r.classList.toggle('sobre', mov && r === bajo(e) && r !== f)); });
@@ -313,8 +370,8 @@ function pintaMedidas(m) {
   const lista = el('select', {}, el('option', { value: '' }, noms.length ? 'Elige unas medidas guardadas…' : 'Todavía no has guardado ninguna')); for (const n of noms) lista.append(el('option', { value: n }, n));
   const nombre = el('input', { type: 'text', placeholder: 'Nombre, p. ej. «Bola de Aurora»', maxlength: 40 }); const b = (t, fn) => { const x = el('button', { type: 'button', class: 'ghost' }, t); x.addEventListener('click', fn); return x; };
   const abierto = box.open;
-  box.append(el('summary', {}, 'Mis medidas'), el('div', { class: 'btnrow' }, lista, b('Usar', () => { const e = mias[lista.value]; if (!e) return; const v = vals(m); for (const p of m.params) if (p.k in e) v[p.k] = e[p.k]; delete v._forma; if (e._forma) v._forma = true; buildForm(m); schedule(); }), b('Borrar', () => { if (!mias[lista.value]) return; delete mias[lista.value]; if (guarda()) pintaMedidas(m); })),
-    el('div', { class: 'btnrow' }, nombre, b('Guardar estas medidas', () => { const n = nombre.value.trim(); if (!n) { nombre.focus(); return; } const v = vals(m), e = {}; for (const p of m.params) if (['num', 'sel', 'chk'].includes(p.type)) e[p.k] = v[p.k]; if (v._forma) e._forma = true; mias[n] = e; if (guarda()) pintaMedidas(m); })));
+  box.append(el('summary', {}, 'Mis medidas'), el('div', { class: 'btnrow' }, lista, b('Usar', () => { const e = mias[lista.value]; if (!e) return; const v = vals(m); for (const p of m.params) if (p.k in e) v[p.k] = e[p.k]; buildForm(m); schedule(); }), b('Borrar', () => { if (!mias[lista.value]) return; delete mias[lista.value]; if (guarda()) pintaMedidas(m); })),
+    el('div', { class: 'btnrow' }, nombre, b('Guardar estas medidas', () => { const n = nombre.value.trim(); if (!n) { nombre.focus(); return; } const v = vals(m), e = {}; for (const p of m.params) if (['num', 'sel', 'chk'].includes(p.type)) e[p.k] = v[p.k]; mias[n] = e; if (guarda()) pintaMedidas(m); })));
   box.open = abierto;
 }
 
@@ -443,7 +500,7 @@ function fit(top) {
   controls.target.copy(c); camera.near = dist / 100; camera.far = dist * 20; camera.updateProjectionMatrix(); controls.update();
 }
 function openModel(id) {
-  const m = MODELS[id]; state.model = m; show('view-editor');
+  const m = MODELS[id]; if (state.model !== m) seg = sel = 0; state.model = m; show('view-editor');
   const c = state.cat && state.cat.models.includes(id) ? state.cat : CATEGORIES.find(c => c.models.includes(id));
   crumbs([{ label: 'Inicio', href: '#inicio' }, { label: c.name, href: '#' + c.id }, { label: m.name }]);
   $('#m-title').textContent = m.name; $('#m-desc').textContent = m.desc; $('#dl-msg').textContent = ''; $('#m-fallo').href = '#mejoras-' + id;
@@ -480,9 +537,11 @@ async function guardarDiseno() {
   $('#dl-msg').textContent = await saveFile(m.id + (tag ? '-' + tag : '') + '.t3d.json', new Blob([JSON.stringify(datos)], { type: 'application/json' })) + ' Ábrelo otro día con «Abrir diseño».';
 }
 async function abrirDiseno(file) {
-  try { const d = JSON.parse(await file.text()); const m = MODELS[d && d.modelo];
+  try { const d = JSON.parse(await file.text());
+    /* los diseños hechos cuando las formas E–S estaban dentro de la lámpara se abren en su modelo de ahora */
+    if (d && d.modelo === 'lamp-litofania' && d.valores) d.modelo = CAT.LITO.modelo[d.valores.tipo] || d.modelo; const m = MODELS[d && d.modelo];
     if (!d || d.app !== 'Taller 3D' || !m) throw new Error('no es un diseño de Taller 3D');
-    const v = await deGuardado(d.valores || {}); const base = defaults(m); for (const p of m.params) if (p.k in v) base[p.k] = v[p.k]; if (v._forma) base._forma = true;
+    const v = await deGuardado(d.valores || {}); const base = defaults(m); for (const p of m.params) if (p.k in v) base[p.k] = v[p.k]; 
     state.values[m.id] = base; state.colors[m.id] = d.colores || {}; delete state.offsets[m.id];
     if (location.hash === '#m-' + m.id) openModel(m.id); else location.hash = '#m-' + m.id;
     $('#dl-msg').textContent = 'Diseño abierto: ' + m.name + '.';
