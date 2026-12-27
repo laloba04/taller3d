@@ -46,7 +46,7 @@ Seis modelos para el escritorio, sueltos o en tanda (hasta 30 nombres de una vez
 
 - **Placa de nombre con soporte:** borde, nombre, cargo, logo y QR; se apoya inclinada en un bloque o en dos pies.
 - **Nombre en bloque:** contorno suave y base plana, se aguanta solo.
-- **Organizador con nombre:** el nombre es el frente de una caja para bolis. Las letras pueden ir en la caja, encajadas aparte o grandes delante.
+- **Organizador con nombre:** el nombre es el frente de una caja para bolis, que sigue las letras o es recta. Las letras pueden ir en la caja, encajadas aparte o grandes delante, con un símbolo al final (corazón, luna, corona, trébol…).
 - **Letras 3D con base**, **Corazón con nombre y base** y **Corazón macizo con base**.
 
 El botón **Montada** enseña las piezas en su sitio; al descargar salen siempre como se imprimen, repartidas en placas de Bambu. Con una sola boquilla, la nota del modelo dice en qué capa cambiar el filamento.

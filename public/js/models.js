@@ -1206,7 +1206,7 @@ function gMesaBloque(p) {
   const { lista, sobran } = mesaLista(p), o = p.contorno, e = p.grosor, z1 = e + p.relieve, f = font(p.fuente), n = lista.length, cache = new Map(), objs = [], idn = i => n > 1 ? ' ' + (i + 1) : ''; let alto = 0, ancho = 0;
   lista.forEach((it, i) => {
     if (!cache.has(it.n)) {
-      const m = measure([it.n], f), s = Math.min((p.ancho - 2 * o) / m.w, (p.altoMax - 1.6 * o) / m.h), w = m.w * s + 2 * o, h = m.h * s + 1.6 * o, F = frame(w + 2, h + 2 * o + 4);
+      const m = measure([it.n], f), s = Math.min((p.ancho - 2 * o) / m.w, (p.altoMax - 1.6 * o) / m.h) * p.tamNombre / 100, w = m.w * s + 2 * o, h = m.h * s + 1.6 * o, F = frame(w + 2, h + 2 * o + 4);
       const T = F.text([it.n], f, s), b = bbox(F, T), yb = b.y1 + 0.6 * o, sil = fillHoles(F, close(F, dilate(F, T, o), 5)), a = bbox(F, sil), B = sil.slice(), jb = Math.round(yb * F.res + F.h / 2 - 0.5);
       /* cada columna baja hasta la base plana */
       for (let c = 0; c < F.w; c++) { let ult = -1; for (let j = 0; j < F.h; j++) if (sil[j * F.w + c]) ult = j; if (ult >= 0) for (let j = ult; j <= jb; j++) B[j * F.w + c] = 1; for (let j = jb + 1; j < F.h; j++) B[j * F.w + c] = 0; }
@@ -1250,16 +1250,16 @@ function mesaUne(F, T, base, vale = () => true, g = 2.4) {
 }
 /* nombre de una pieza que se clava en la base: letras de grosor t y, por detrás, una tira fina que las une y entra en la ranura.
    La línea de apoyo es y = 0; si hay letras que bajan (g, j, p), la tira se ve un poco y las demás no quedan en el aire */
-function mesaNombre(n, f, alto, anchoMax, t, lengua) {
-  const m = measure([n], f), s = Math.min(alto / measure(['H'], f).h, anchoMax / m.w), hT = m.h * s, b = m.L[0].b, mid = (m.top + m.bot) / 2, cy0 = -(b - mid) * s, baja = cy0 + hT / 2 > 0.12 * measure(['H'], f).h * s ? cy0 + hT / 2 : 0;
+function mesaNombre(n, f, alto, anchoMax, t, lengua, tam = 1) {
+  const m = measure([n], f), s = Math.min(alto / measure(['H'], f).h, anchoMax / m.w) * tam, hT = m.h * s, b = m.L[0].b, mid = (m.top + m.bot) / 2, cy0 = -(b - mid) * s, baja = cy0 + hT / 2 > 0.12 * measure(['H'], f).h * s ? cy0 + hT / 2 : 0;
   const F = frame(m.w * s + 2, 2 * (hT + lengua + 4)), cy = cy0 - baja, T = and(F.text([n], f, s, 0, cy), F.rect(-F.W, -F.H, F.W, 0)), tb = Math.max(2, Math.round(t * 4) / 10);
   const pisa = bbox(F, and(T, F.rect(-F.W, -baja - 2, F.W, -baja))) || bbox(F, T), bar = or(F.rect(pisa.x0, -baja - 1.2, pisa.x1, 0.2), F.rect(pisa.x0 + 1, 0, pisa.x1 - 1, lengua));
   const U = mesaUne(F, T, bar), sol = K.union([K.maskSolid(F, U, 0, tb), K.maskSolid(F, T, 0, t)]), bb = bbox(F, T);
   return { F, T, mesh: K.solidMesh(sol), tb, x0: pisa.x0 + 1, x1: pisa.x1 - 1, w: bb.bw, h: -bb.y0, baja };
 }
 /* silueta con contorno, rellena hasta abajo del todo (y = yb) y con las esquinas de los lados levantadas (mínimo 'lado' mm) */
-function mesaSilueta(F, T, o, yb, lado = 0) {
-  const sil = close(F, dilate(F, T, o), 5), M = sil.slice(), a = bbox(F, sil);
+function mesaSilueta(F, T, o, yb, lado = 0, ancho = 0) {
+  const sil = close(F, dilate(F, T, o), 5), M = sil.slice(), b = bbox(F, sil), a = { x0: Math.min(b.x0, -ancho / 2), x1: Math.max(b.x1, ancho / 2) };
   for (let c = 0; c < F.w; c++) { let on = false; for (let j = 0; j < F.h; j++) { const k = j * F.w + c; if (sil[k]) on = true; M[k] = on ? 1 : 0; } }
   /* se redondea llegando hasta el final del marco y luego se corta: así la base queda plana */
   return and(K.open(F, close(F, or(M, F.rect(a.x0, yb - Math.max(4, lado), a.x1, F.H)), 4), Math.min(3, o)), F.rect(-F.W, -F.H, F.W, yb));
@@ -1270,14 +1270,27 @@ function mesaFrente(F, T, z, D, modo, prof, holg) {
   const corta = sube(K.maskSolid(F, modo === 'suelto' ? dilate(F, T, holg) : T, D / 2 - prof, D / 2 + 1));
   return { corta, pieza: modo === 'dentro' ? sube(K.maskSolid(F, T, D / 2 - prof, D / 2)) : null };
 }
-const mesaSim = { no: 'Ninguno', corazon: 'Corazón', estrella: 'Estrella', flor: 'Flor', huella: 'Huella', nube: 'Nube' };
+const mesaSim = { no: 'Ninguno', corazon: 'Corazón', estrella: 'Estrella', flor: 'Flor', luna: 'Luna', corona: 'Corona', mariposa: 'Mariposa', nube: 'Nube', huella: 'Huella', trebol: 'Trébol', copo: 'Copo de nieve' };
+/* símbolo de lado t centrado en cx y apoyado en y = yb */
+function mesaSimbolo(F, cual, cx, yb, t) {
+  const h = t / 2, cy = yb - h, pinta = fn => F.draw(c => { c.translate(cx, cy); fn(c); }), elip = (c, x, y, a, b, g = 0) => { c.beginPath(); c.ellipse(x * h, y * h, a * h, b * h, g, 0, Math.PI * 2); c.fill(); }, pol = (c, q) => { c.beginPath(); q.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x * h, y * h)); c.closePath(); c.fill(); };
+  switch (cual) {
+    case 'corazon': return F.draw(c => { c.translate(cx, yb); mesaCorazon(c, t); });
+    case 'luna': return sub(F.disk(cx - 0.05 * h, cy, h), F.disk(cx + 0.42 * h, cy - 0.22 * h, h * 0.8));
+    case 'corona': return pinta(c => { pol(c, [[-0.8, 0.55], [-0.95, -0.45], [-0.45, 0], [0, -0.75], [0.45, 0], [0.95, -0.45], [0.8, 0.55]]); pol(c, [[-0.8, 0.5], [0.8, 0.5], [0.8, 1], [-0.8, 1]]); elip(c, -0.9, -0.5, 0.16, 0.16); elip(c, 0, -0.8, 0.18, 0.18); elip(c, 0.9, -0.5, 0.16, 0.16); });
+    case 'mariposa': return pinta(c => { for (const s of [-1, 1]) { elip(c, s * 0.52, -0.32, 0.56, 0.42, s * -0.6); elip(c, s * 0.42, 0.5, 0.4, 0.42, s * 0.5); c.lineWidth = Math.max(1.2, 0.12 * h); c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -0.5 * h); c.quadraticCurveTo(s * 0.08 * h, -0.85 * h, s * 0.26 * h, -0.93 * h); c.stroke(); } elip(c, 0, 0.1, 0.14, 0.78); });
+    case 'trebol': return pinta(c => { for (let k = 0; k < 4; k++) { c.save(); c.translate(0, -0.15 * h); c.rotate(k * Math.PI / 2 + Math.PI / 4); mesaCorazon(c, 1.04 * h); c.restore(); } elip(c, 0, -0.15, 0.2, 0.2); c.lineWidth = Math.max(1.4, 0.2 * h); c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -0.1 * h); c.quadraticCurveTo(0.05 * h, 0.6 * h, 0.35 * h, 0.9 * h); c.stroke(); });
+    case 'copo': return pinta(c => { c.lineWidth = Math.max(1.6, 0.18 * h); c.lineCap = 'round'; const q = h - c.lineWidth / 2; for (let k = 0; k < 6; k++) { c.save(); c.rotate(k * Math.PI / 3); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -q); for (const s of [-1, 1]) { c.moveTo(0, -q * 0.5); c.lineTo(s * q * 0.27, -q * 0.77); } c.stroke(); c.restore(); } });
+    default: return F.shape(cual, cx, cy, t, t);
+  }
+}
 
 /* letras gruesas de pie en una base, con o sin contorno detrás */
 function gMesaLetras(p) {
   mesaCSG(); const { lista, sobran } = mesaLista(p), n = lista.length, idn = i => n > 1 ? ' ' + (i + 1) : '', f = font(p.fuente), t = p.grosorL, h = p.holgura, len = 4, HB = 14, eC = 4, o = p.contorno;
   const g = { b: [], n: [], c: [] }, cache = new Map(); let W = 0, A = 0; const D = 4 + t + (p.fondo ? eC : 0) + 6;
   lista.forEach((it, i) => {
-    if (!cache.has(it.n)) { const q = mesaNombre(it.n, f, p.altoL, p.ancho - 10 - (p.fondo ? 2 * o : 0), t, len), L = q.w + (p.fondo ? 2 * o : 0) + 10, yN = -D / 2 + 4 + t;   /* yN: espalda de las letras */
+    if (!cache.has(it.n)) { const q = mesaNombre(it.n, f, p.altoL, p.ancho - 10 - (p.fondo ? 2 * o : 0), t, len, p.tamNombre / 100), L = q.w + (p.fondo ? 2 * o : 0) + 10, yN = -D / 2 + 4 + t;   /* yN: espalda de las letras */
       let base = K.subtract(mesaCaja(L, D, HB, 3), mBox(q.x0 - h, yN - q.tb - h, HB - len - 0.4, q.x1 + h, yN + (p.fondo ? 0.01 : h), HB + 1)), cont = null, alto = q.h;
       if (p.fondo) { const F2 = frame(q.w + 2 * o + 2, 2 * (q.h + o + len + 3)), M = (() => { const S = F2.blank(), k = F2.res / q.F.res;   /* la misma máscara en un marco más ancho */
           for (let y = 0; y < F2.h; y++) for (let x = 0; x < F2.w; x++) { const X = Math.round((x + 0.5 - F2.w / 2) / k + q.F.w / 2 - 0.5), Y = Math.round((y + 0.5 - F2.h / 2) / k + q.F.h / 2 - 0.5); if (X >= 0 && Y >= 0 && X < q.F.w && Y < q.F.h) S[y * F2.w + x] = q.T[Y * q.F.w + X]; } return S; })();
@@ -1303,7 +1316,7 @@ function gMesaCorazon(p) {
     const r = mesaFrente(FL, T, HB / 2, D, una ? 'suelto' : 'dentro', una ? 1.6 : 1, 0.15); corta = r.corta; if (una) suelta = mesaMalla(FL, T, 0, 2.2); else linea = K.solidMesh(r.pieza); }
   const g = { b: [], n: [], c: [], l: [] }, cache = new Map(); let bajan = false;
   lista.forEach((it, i) => {
-    if (!cache.has(it.n)) { const q = mesaNombre(it.n, f, p.altoL, L - 14, t, len); bajan = bajan || q.baja > 0;
+    if (!cache.has(it.n)) { const q = mesaNombre(it.n, f, p.altoL, L - 14, t, len, p.tamNombre / 100); bajan = bajan || q.baja > 0;
       const base = K.subtract(mesaCaja(L, D, HB, 5), mBox(q.x0 - h, yN - q.tb - h, HB - len - 0.4, q.x1 + h, yN + h, HB + 1), mBox(ox + px0 - h, yH - eH - h, HB - lenH - 0.4, ox + px1 + h, yH + h, HB + 1), corta); cache.set(it.n, { q, base: K.solidMesh(base) }); }
     const c = cache.get(it.n), [sx, sy] = mesaSitio(i, n, L, D), et = n > 1 ? ' ' + it.n + idn(i) : '', capa = (nm, m, col) => ({ ...LM(nm + idn(i), mesaCopia(m), col), de: nm });
     g.b.push(mesaObj('Base' + et, [capa('Base', c.base, C.negro), ...(linea ? [capa('Línea', linea, C.blanco)] : [])], [MESA_RECTO, [sx, sy, 0]]));
@@ -1318,7 +1331,7 @@ function gMesaCorazonBase(p) {
   mesaCSG(); const { lista, sobran } = mesaLista(p), n = lista.length, idn = i => n > 1 ? ' ' + (i + 1) : '', f = font(p.fuente), HB = Math.max(12, p.altoL + 9), D = 22, L = p.ancho, eH = 12, hunde = Math.max(5, p.altoC * 0.09), una = p.impresion === 'una';
   const FH = frame(1.1 * p.altoC, 2 * p.altoC + 4), H0 = and(FH.draw(c => { c.translate(0, hunde); mesaCorazon(c, p.altoC); }), FH.rect(-FH.W, -FH.H, FH.W, 0)), mCor = K.solidMesh(K.keep(mesaGira(K.maskSolid(FH, H0, -eH / 2, eH / 2)).translate([0, 0, HB]))), objs = [], cache = new Map(), FL = frame(L, HB);
   lista.forEach((it, i) => {
-    if (!cache.has(it.n)) { const m = measure([it.n], f), s = Math.min(p.altoL / measure(['H'], f).h, (L - 12) / m.w, (HB - 4) / m.h), T = FL.text([it.n], f, s), r = mesaFrente(FL, T, HB / 2, D, p.grabado ? 'hueco' : 'fuera', p.grabado ? 1 : p.relieve, 0), caja = mesaCaja(L, D, HB, 4);
+    if (!cache.has(it.n)) { const m = measure([it.n], f), s = Math.min(p.altoL / measure(['H'], f).h, (L - 12) / m.w, (HB - 4) / m.h) * p.tamNombre / 100, T = FL.text([it.n], f, s), r = mesaFrente(FL, T, HB / 2, D, p.grabado ? 'hueco' : 'fuera', p.grabado ? 1 : p.relieve, 0), caja = mesaCaja(L, D, HB, 4);
       cache.set(it.n, { base: K.solidMesh(r.corta ? K.subtract(caja, r.corta) : caja), txt: r.pieza ? K.solidMesh(r.pieza) : null }); }
     const c = cache.get(it.n), [sx, sy] = mesaSitio(i, n, L, D), capa = (nm, m, col) => ({ ...LM(nm + idn(i), mesaCopia(m), col), de: nm });
     objs.push(mesaObj('Corazón' + (n > 1 ? ' ' + it.n + idn(i) : ' con base'), [capa('Base', c.base, C.blanco), ...(c.txt ? [capa('Nombre', c.txt, C.negro)] : []), capa('Corazón', mCor, C.rojo)], [MESA_RECTO, [sx, sy, 0]])); });
@@ -1327,29 +1340,31 @@ function gMesaCorazonBase(p) {
 }
 /* organizador: el nombre es el frente de una caja con huecos para bolis */
 function gMesaOrganizador(p) {
-  mesaCSG(); const { lista, sobran } = mesaLista(p), n = lista.length, idn = i => n > 1 ? ' ' + (i + 1) : '', f = font(p.fuente), est = p.estilo, gr = est === 'grandes', enc = est === 'encajadas', o = gr ? 0 : p.contorno, D = p.fondo, w = p.pared, suelo = 2, una = p.impresion === 'una';
+  mesaCSG(); const { lista, sobran } = mesaLista(p), n = lista.length, idn = i => n > 1 ? ' ' + (i + 1) : '', f = font(p.fuente), est = p.estilo, gr = est === 'grandes', caj = est === 'caja', enc = est === 'encajadas' || caj, o = gr ? 0 : p.contorno, D = p.fondo, w = p.pared, suelo = 2, una = p.impresion === 'una';
   const prof = 2, wf = enc ? w + prof : w, tL = 8, g = { o: [], l: [] }, cache = new Map(); let W = 0, A = 0, nh = 0;
   lista.forEach((it, i) => { const tx = gr ? it.n.toLocaleUpperCase('es') : it.n;
     if (!cache.has(tx)) {
-      const m = measure([tx], f), hH = measure(['H'], f).h, sim = p.simbolo !== 'no', kw = m.w + (sim ? hH * 1.25 : 0), s = Math.min((p.ancho - 2 * o) / kw, (p.alto - 2 * o) / m.h), tw = kw * s, th = m.h * s, F = frame(tw + 2 * o + 4, 2 * (th + 2 * o + 4)), cy = -o - th / 2, cs = hH * s;
+      /* la caja se mide con el nombre al 100 %; con menos, encogen las letras y la caja se queda igual */
+      const m = measure([tx], f), hH = measure(['H'], f).h, sim = p.simbolo !== 'no', kw = m.w + (sim ? hH * 1.25 : 0), s0 = Math.min((p.ancho - 2 * o) / kw, (p.alto - 2 * o) / m.h), s = s0 * p.tamNombre / 100;
+      const W0 = kw * s0 + 2 * o, H0 = m.h * s0 + 2 * o, tw = kw * s, th = m.h * s, F = frame(W0 + 4, 2 * (H0 + 2 * o + 4)), cy = gr ? -th / 2 : -H0 / 2, cs = hH * s;
       const base = cy + (m.L[0].b - (m.top + m.bot) / 2) * s; let T = F.text([tx], f, s, -tw / 2 + m.w * s / 2, cy);
-      if (sim) { const sx = tw / 2 - cs / 2; T = or(T, p.simbolo === 'corazon' ? F.draw(c => { c.translate(sx, base); mesaCorazon(c, cs * 0.96); }) : F.shape(p.simbolo, sx, base - cs / 2, cs * 0.96, cs * 0.96)); }
-      const alto = th + 2 * o, HB = gr ? Math.max(20, alto * 0.7) : alto, M = gr ? F.rect(-tw / 2, -HB, tw / 2, 0) : mesaSilueta(F, T, o, 0, alto * 0.5), b = bbox(F, M), x0 = b.x0 + w, x1 = b.x1 - w, z0 = D / 2 - wf, z1 = -D / 2 + w;   /* z: de atrás (−) a delante (+) */
-      const huecos = [], IW = x1 - x0, nc = Math.round(p.huecos) || Math.max(1, Math.round((IW + 2 * w) / 45)), caja = (a, c, d, e) => huecos.push(mBox(a, suelo, d, c, 400, e));
-      if (p.reparto === 'grande') { const xg = x0 + IW * 0.55, zm = (z0 + z1) / 2; caja(x0, xg - w / 2, z1, z0); caja(xg + w / 2, x1, z1, zm - w / 2); caja(xg + w / 2, x1, zm + w / 2, z0); }
-      else { const cw = (IW - (nc - 1) * w) / nc; for (let k = 0; k < nc; k++) caja(x0 + k * (cw + w), x0 + k * (cw + w) + cw, z1, z0); }
+      if (sim) T = or(T, mesaSimbolo(F, p.simbolo, tw / 2 - cs / 2, base, cs * 0.96));
+      const HB = gr ? Math.max(20, H0 * 0.7) : H0, alto = gr ? Math.max(th, HB) : H0, M = gr ? F.rect(-W0 / 2, -HB, W0 / 2, 0) : caj ? and(F.rect(-W0 / 2, -H0, W0 / 2, 12, 4), F.rect(-F.W, -F.H, F.W, 0)) : mesaSilueta(F, T, o, 0, H0 * 0.5, W0), b = bbox(F, M), x0 = b.x0 + w, x1 = b.x1 - w, z0 = D / 2 - wf, z1 = -D / 2 + w;   /* z: de atrás (−) a delante (+) */
+      const huecos = [], IW = x1 - x0, nc = Math.round(p.huecos) || Math.max(1, Math.round((IW + 2 * w) / 45)), caja = (a, c, d, e) => huecos.push(mBox(a, suelo, d, c, 400, e)), zm = (z0 + z1) / 2;
+      if (p.reparto === 'grande' || p.reparto === 'grande-d') { const xg = x0 + IW * 0.55, e = p.reparto === 'grande' ? caja : (a, c, d, f) => caja(x0 + x1 - c, x0 + x1 - a, d, f); e(x0, xg - w / 2, z1, z0); e(xg + w / 2, x1, z1, zm - w / 2); e(xg + w / 2, x1, zm + w / 2, z0); }
+      else { const cw = (IW - (nc - 1) * w) / nc, filas = p.reparto === 'dos' ? [[z1, zm - w / 2], [zm + w / 2, z0]] : [[z1, z0]]; for (const [d, e] of filas) for (let k = 0; k < nc; k++) caja(x0 + k * (cw + w), x0 + k * (cw + w) + cw, d, e); }
       let sol = K.subtract(K.maskSolid(F, M, -D / 2, D / 2), ...huecos), txt = null, suelta = null;
       if (enc) { sol = K.subtract(sol, K.maskSolid(F, T, D / 2 - prof, D / 2 + 1)); suelta = mesaMalla(F, erode(F, T, p.holgura), 0, prof + p.relieve); }
-      else if (gr) { const U = mesaUne(F, T, and(T, F.rect(-F.W, -alto * 0.35, F.W, 1)), q => q.y1 < -alto * 0.35); suelta = K.solidMesh(K.union([K.maskSolid(F, U, 0, 3), K.maskSolid(F, T, 0, tL)])); }
+      else if (gr) { const U = mesaUne(F, T, and(T, F.rect(-F.W, -th * 0.35, F.W, 1)), q => q.y1 < -th * 0.35); suelta = K.solidMesh(K.union([K.maskSolid(F, U, 0, 3), K.maskSolid(F, T, 0, tL)])); }
       else txt = K.solidMesh(mesaGira(K.maskSolid(F, T, D / 2, D / 2 + p.relieve)));
-      cache.set(tx, { caja: K.solidMesh(mesaGira(sol)), txt, suelta, w: b.bw, h: Math.max(alto, HB), nh: huecos.length }); }
+      cache.set(tx, { caja: K.solidMesh(mesaGira(sol)), txt, suelta, w: b.bw, h: gr ? alto : -b.y0, nh: huecos.length }); }
     const c = cache.get(tx), [sx, sy] = mesaSitio(i, n, p.ancho, D), et = n > 1 ? ' ' + it.n + idn(i) : '', capa = (nm, m, col) => ({ ...LM(nm + idn(i), mesaCopia(m), col), de: nm }); W = Math.max(W, c.w); A = Math.max(A, c.h); nh = Math.max(nh, c.nh);
     g.o.push(mesaObj('Organizador' + et, [capa('Organizador', c.caja, C.blanco), ...(c.txt ? [capa('Nombre', c.txt, C.azul)] : [])], [MESA_RECTO, [sx, sy, 0]]));
     if (c.suelta) g.l.push(mesaObj('Letras' + et, [capa('Letras', c.suelta, C.azul)], [MESA_PIE, [sx, sy - D / 2 + (enc ? prof : 0), 0]])); });
   const d = v => v.toFixed(0);
   return mesaSalida([{ nombre: n > 1 ? 'Organizadores' : 'Organizador', colores: est === 'contorno' && !una, objs: g.o }, { nombre: 'Letras', objs: g.l }],
     `Organizador de ${d(W)} mm de ancho, ${d(A)} de alto y ${d(D + (gr ? tL : p.relieve))} de fondo, con ${nh} ${nh === 1 ? 'hueco' : 'huecos'}. Se imprime de pie, sin soportes.` + (A < p.alto - 5 ? ' Con este nombre manda el ancho máximo y sale más bajo que el alto que has puesto.' : '')
-    + (enc ? ' Las letras se imprimen aparte, tumbadas, y se encajan en el frente: vale cualquier impresora y color.' : gr ? ' Las letras se imprimen aparte, tumbadas, y se pegan delante de la caja.' : una ? ' Con una boquilla sale de un solo color; para las letras de otro color elige «Letras encajadas».' : ' Con las letras en otro color cambia de filamento en cada capa, y eso gasta tiempo y purga: «Letras encajadas» lo evita.') + (sobran ? ` Máximo ${MESA_MAX}: sobran ${sobran}.` : ''));
+    + (enc ? ' Las letras se imprimen aparte, tumbadas, y se encajan en el frente: vale cualquier impresora y color.' : gr ? ' Las letras se imprimen aparte, tumbadas, y se pegan delante de la caja.' : una ? ' Con una boquilla sale de un solo color; para las letras de otro color elige un estilo con letras encajadas.' : ' Con las letras en otro color cambia de filamento en cada capa, y eso gasta tiempo y purga: los estilos con letras encajadas lo evitan.') + (sobran ? ` Máximo ${MESA_MAX}: sobran ${sobran}.` : ''));
 }
 /* colorear */
 function silueta(F, I) { return fillHoles(F, close(F, dilate(F, I, 0.5), 2)); }
@@ -2298,6 +2313,7 @@ M('soc-3', '@usuario (3 colores)', 'Tu @ con doble contorno.', SOC, p => gSocial
 M('soc-rect2', '@usuario en placa (2 colores)', 'Tu @ sobre un rectángulo.', SOC, p => gSocial(p, { rect: true }));
 M('soc-rect3', '@usuario en placa (3 colores)', 'Rectángulo con fondo.', SOC, p => gSocial(p, { rect: true, tres: true }));
 M('soc-qr', '@usuario con código QR', 'Tu @ y el QR al perfil.', [sel('red', 'Red', 'instagram', { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', x: 'X' }), ...SOC], p => gSocial(p, { qr: true }));
+const MESA_TAM = num('tamNombre', 'Tamaño del nombre (100 % = lo máximo que cabe)', 100, 30, 100, 5, { unit: '%' });
 const MESA_FIN = [cnt('copias', 'Cuántas iguales', 1, 1, 30), area('varios', 'Nombres distintos (opcional: uno por línea o con comas)', ''), sel('impresion', 'Imprimo con', 'ams', { ams: 'AMS / varios colores', una: 'Una boquilla (un cambio de filamento)' })];
 M('mesa-placa', 'Placa de nombre con soporte', 'Placa con borde, nombre y cargo, que se apoya inclinada en su soporte. Con logo y QR si quieres.', [
   txt('texto', 'Nombre', 'Aurora Angulo'), fnt('fuente', 'Fuente del nombre', 'lilita'), num('tamNombre', 'Tamaño del nombre', 100, 40, 160, 5, { unit: '%' }),
@@ -2306,20 +2322,20 @@ M('mesa-placa', 'Placa de nombre con soporte', 'Placa con borde, nombre y cargo,
   num('ancho', 'Ancho de la placa', 180, 80, 240, 1), num('alto', 'Alto de la placa', 50, 30, 120, 1), num('grosor', 'Grosor de la placa', 3, 2, 6, 0.2), num('relieve', 'Relieve de las letras', 1, 0.4, 3, 0.2), num('linea', 'Línea del borde (0 = sin línea)', 1.5, 0, 4, 0.1), num('esquinas', 'Esquinas redondas', 4, 0, 20),
   sel('soporte', 'Soporte', 'bloque', { bloque: 'Un bloque', pies: 'Dos pies a los lados' }), sel('inclina', 'Inclinación hacia atrás', '15', { 5: '5°', 10: '10°', 15: '15°', 20: '20°', 25: '25°', 30: '30°' }), num('holgura', 'Holgura de la ranura (por lado)', 0.2, 0, 0.6, 0.05), ...MESA_FIN], p => gMesaPlaca(p));
 M('mesa-bloque', 'Nombre en bloque', 'Tu nombre con contorno suave y la base plana: se aguanta solo en la mesa.', [
-  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), num('ancho', 'Ancho máximo', 180, 60, 240, 1), num('altoMax', 'Alto máximo', 60, 20, 120, 1), num('contorno', 'Contorno', 6, 2, 15), num('grosor', 'Grosor (de delante a atrás)', 14, 6, 40, 1), num('relieve', 'Relieve de las letras', 1, 0.4, 3, 0.2), ...MESA_FIN], p => gMesaBloque(p));
+  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), MESA_TAM, num('ancho', 'Ancho máximo', 180, 60, 240, 1), num('altoMax', 'Alto máximo', 60, 20, 120, 1), num('contorno', 'Contorno', 6, 2, 15), num('grosor', 'Grosor (de delante a atrás)', 14, 6, 40, 1), num('relieve', 'Relieve de las letras', 1, 0.4, 3, 0.2), ...MESA_FIN], p => gMesaBloque(p));
 const MESA_HOLG = num('holgura', 'Holgura de las ranuras (por lado)', 0.2, 0, 0.6, 0.05), MESA_FIN1 = MESA_FIN.filter(q => q.k !== 'impresion');
 M('mesa-organizador', 'Organizador con nombre', 'Tu nombre es el frente de una caja para bolis, tijeras y rotuladores.', [
-  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), sel('estilo', 'Estilo', 'contorno', { contorno: 'Sigue las letras', encajadas: 'Letras encajadas (se imprimen aparte)', grandes: 'Letras grandes delante de la caja' }), sel('simbolo', 'Símbolo detrás del nombre', 'no', mesaSim),
-  num('ancho', 'Ancho máximo', 180, 80, 240, 1), num('alto', 'Alto', 75, 30, 140, 1), num('fondo', 'Fondo', 50, 25, 120, 1), num('contorno', 'Contorno', 6, 3, 15, 0.5, { show: p => p.estilo !== 'grandes' }),
-  sel('reparto', 'Huecos', 'fila', { fila: 'En fila', grande: 'Uno grande y dos pequeños' }), cnt('huecos', 'Cuántos huecos (0 = automático)', 0, 0, 10, { show: p => p.reparto === 'fila' }), num('pared', 'Paredes', 2, 1.2, 5, 0.2),
-  num('relieve', 'Relieve de las letras', 1, 0.4, 3, 0.2, { show: p => p.estilo !== 'grandes' }), num('holgura', 'Holgura de las letras (por lado)', 0.15, 0, 0.5, 0.05, { show: p => p.estilo === 'encajadas' }), ...MESA_FIN], p => gMesaOrganizador(p));
+  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), MESA_TAM, sel('estilo', 'Estilo', 'contorno', { contorno: 'Sigue las letras', encajadas: 'Sigue las letras, con letras encajadas aparte', caja: 'Caja recta, con letras encajadas aparte', grandes: 'Letras grandes delante de la caja' }), sel('simbolo', 'Símbolo detrás del nombre', 'no', mesaSim),
+  num('ancho', 'Ancho máximo', 180, 80, 240, 1), num('alto', 'Alto', 75, 30, 140, 1), num('fondo', 'Fondo', 50, 25, 120, 1), num('contorno', 'Contorno o margen', 6, 3, 15, 0.5, { show: p => p.estilo !== 'grandes' }),
+  sel('reparto', 'Huecos', 'fila', { fila: 'En fila', dos: 'Dos filas', grande: 'Uno grande a la izquierda', 'grande-d': 'Uno grande a la derecha' }), cnt('huecos', 'Huecos por fila (0 = automático)', 0, 0, 10, { show: p => p.reparto === 'fila' || p.reparto === 'dos' }), num('pared', 'Paredes', 2, 1.2, 5, 0.2),
+  num('relieve', 'Relieve de las letras', 1, 0.4, 3, 0.2, { show: p => p.estilo !== 'grandes' }), num('holgura', 'Holgura de las letras (por lado)', 0.15, 0, 0.5, 0.05, { show: p => p.estilo === 'encajadas' || p.estilo === 'caja' }), ...MESA_FIN], p => gMesaOrganizador(p));
 M('mesa-letras', 'Letras 3D con base', 'Letras gruesas de pie en una base, con o sin contorno detrás.', [
-  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), num('ancho', 'Ancho máximo', 180, 60, 240, 1), num('altoL', 'Alto de las letras', 30, 12, 90, 1), num('grosorL', 'Grosor de las letras', 6, 4, 20), chk('fondo', 'Contorno detrás de las letras', true), num('contorno', 'Contorno', 4, 2, 12, 0.5, { show: p => p.fondo }), MESA_HOLG, ...MESA_FIN1], p => gMesaLetras(p));
+  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), MESA_TAM, num('ancho', 'Ancho máximo', 180, 60, 240, 1), num('altoL', 'Alto de las letras', 30, 12, 90, 1), num('grosorL', 'Grosor de las letras', 6, 4, 20), chk('fondo', 'Contorno detrás de las letras', true), num('contorno', 'Contorno', 4, 2, 12, 0.5, { show: p => p.fondo }), MESA_HOLG, ...MESA_FIN1], p => gMesaLetras(p));
 M('mesa-corazon', 'Corazón con nombre y base', 'Un corazón de contorno con el nombre de pie delante y una frase en la base.', [
-  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), num('altoL', 'Alto de las letras', 16, 8, 40, 1), txt('linea', 'Frase de la base (vacío = sin frase)', 'Desde 2026'), fnt('fuenteL', 'Fuente de la frase', 'montserrat', { show: p => !!p.linea }),
+  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), MESA_TAM, num('altoL', 'Alto de las letras', 16, 8, 40, 1), txt('linea', 'Frase de la base (vacío = sin frase)', 'Desde 2026'), fnt('fuenteL', 'Fuente de la frase', 'montserrat', { show: p => !!p.linea }),
   num('ancho', 'Ancho de la base', 180, 80, 240, 1), num('altoC', 'Alto del corazón', 82, 40, 150, 1), num('trazo', 'Grosor del trazo', 7, 4, 15), num('giro', 'Inclinación del corazón', -12, -30, 30, 1, { unit: '°' }), num('mueve', 'Corazón a izquierda / derecha', -15, -100, 100, 1), MESA_HOLG, ...MESA_FIN], p => gMesaCorazon(p));
 M('mesa-corazon-base', 'Corazón macizo con base', 'Un corazón macizo en una base pequeña con el nombre delante.', [
-  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), num('ancho', 'Ancho de la base', 70, 40, 160, 1), num('altoC', 'Alto del corazón', 55, 25, 120, 1), num('altoL', 'Alto de las letras', 8, 5, 20), chk('grabado', 'Grabar el nombre en la base', false), num('relieve', 'Relieve de las letras', 1, 0.4, 2, 0.2, { show: p => !p.grabado }), ...MESA_FIN], p => gMesaCorazonBase(p));
+  txt('texto', 'Nombre', 'Aurora'), fnt('fuente', 'Fuente', 'lilita'), MESA_TAM, num('ancho', 'Ancho de la base', 70, 40, 160, 1), num('altoC', 'Alto del corazón', 55, 25, 120, 1), num('altoL', 'Alto de las letras', 8, 5, 20), chk('grabado', 'Grabar el nombre en la base', false), num('relieve', 'Relieve de las letras', 1, 0.4, 2, 0.2, { show: p => !p.grabado }), ...MESA_FIN], p => gMesaCorazonBase(p));
 M('placa-prof', 'Placa profesional', 'Logo, nombre y profesión, con base para estar de pie.', [txt('texto', 'Nombre', 'LUANA RUIZ'), fnt('fuente', 'Fuente', 'bebas'), txt('texto2', 'Profesión', 'ABOGADA'), chk('logo', 'Incluir logo', true), img('img', 'Logo', 'logo', { show: p => p.logo }), { ...UMB, show: p => p.logo }, num('ancho', 'Ancho del nombre', 150, 60, 240), num('alto', 'Relieve', 3, 1, 10)], p => gProfesional(p));
 
 // Colorear
