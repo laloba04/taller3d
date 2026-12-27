@@ -404,6 +404,8 @@ const LITO_REL = { predet: { eMax: 3.2, eMin: 0.8, precision: 0.3 }, estandar: {
 function litoAjustes(p) { const pared = +p.pared || 0.8, eMax = Math.max(0.2, +p.eMax || 3.2), eMin = Math.min(Math.max(0, p.eMin == null ? 0.8 : +p.eMin), eMax - 0.1);
   return { eMin: pared + eMin, eMax: pared + eMax, paso: Math.max(+p.precision || 0.3, 0.15, K.QUALITY.res < 4 ? 0.8 : 0) }; }   /* en las miniaturas, malla gruesa */
 /* partes del lienzo: tamaño en mm de cada parte (o cara del cubo) */
+/* refuerzo del borde lateral de caras y paneles: baja a 45° desde el marco hasta la foto (d = mm desde el marco) */
+const litoRefuerzo = (eMax, d, g) => Math.max(g, eMax - Math.max(0, d));
 function litoSegs(p) { const eT = (+p.pared || 0.8) + (+p.eMax || 3.2), H = +p.alto || 120;
   if (p.tipo === 'C') { const a = p.ancho / 2 - eT; return { n: 4, nombre: 'Cara', w: 2 * (a - 4), h: H }; }
   if (LITO_TUBO.includes(p.tipo)) { const F = litoForma(p, eT); return { n: F.N, nombre: F.nl && F.N === F.nl ? 'Lado' : 'Parte', w: F.w, h: H }; }
@@ -414,7 +416,9 @@ function litoSegs(p) { const eT = (+p.pared || 0.8) + (+p.eMax || 3.2), H = +p.a
   const Rb = (p.tipo === 'F' ? +p.diamAbajo || 140 : p.ancho) / 2 - eT, Rt = p.tipo === 'D' ? Rb * 0.72 : p.tipo === 'F' ? (+p.diamArriba || 90) / 2 - eT : Rb; return { n: N, nombre: 'Parte', w: 2 * Math.PI * ((Rb + Rt) / 2 + eT / 2) / N, h: H, tapa: p.tipo === 'B' ? 2 * (Rt - 2) : 0 }; }
 const LITO_TAPA = 9;
 /* ajustes de laminado de las piezas con foto: macizas (la luz pasa según el grosor) y con borde de adherencia */
-const LITO_LAM = { sparse_infill_density: '100%', skeleton_infill_density: '100%', skin_infill_density: '100%', brim_type: 'outer_only', brim_width: '5', brim_object_gap: '0' };   /* capas de la foto de la tapa (tipo B) */
+const LITO_LAM = { sparse_infill_density: '100%', skeleton_infill_density: '100%', skin_infill_density: '100%', brim_type: 'outer_only', brim_width: '5', brim_object_gap: '0',
+  /* todo paredes en vez de relleno en zigzag, y despacio: con el perfil normal los bordes finos vibran y se deshacen en la parte alta */
+  wall_loops: '10', wall_generator: 'arachne', velocidades: { outer_wall_speed: 60, inner_wall_speed: 80, sparse_infill_speed: 80, internal_solid_infill_speed: 80, gap_infill_speed: 50 } };   /* capas de la foto de la tapa (tipo B) */
 /* dibuja las capas de una parte: zona de W×H px que mide Wmm×Hmm. Imagen: auto = cubre la parte; si no, cx, cy (mm desde el centro), w (mm), rot (°).
    Texto: texto, fuente, tam (alto de letra en mm), cx, cy, rot. Devuelve las cajas de cada capa (para el editor). */
 /* recorte de una capa de imagen: fracciones [izq, arriba, dcha, abajo] de la imagen original; tamaño en px de la parte que queda */
@@ -732,7 +736,7 @@ function litoPanel(p, h, eMin, eMax, paso0, out) {
   const Cv = litoCurva(p, eMax), { W, H } = Cv, hb = 4, Hp = H + 2 * hb, paso = litoPaso(paso0, W, Hp), nx = Math.max(8, Math.round(W / paso)), nz = Math.max(8, Math.round(Hp / paso)), ni = Math.max(2, Math.round(H / paso));
   const cv = K.canvas(nx, ni), x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, nx, ni); litoPinta(x, p.capas, 0, 0, 0, nx, ni, W, H, +p.muestreo || 3000); const L = litoClaridad(cv, nx, ni, p);
   const T = new Float32Array((nx + 1) * (nz + 1)), col = new Float32Array(nz + 1), fx = new Uint8Array(nz + 1), v = z => Math.min(1, Math.max(0, (z - hb) / H));
-  for (let i = 0; i <= nx; i++) { const bx = Math.min(i, nx - i) * W / nx < 2.5; for (let j = 0; j <= nz; j++) { const z = Hp * j / nz; fx[j] = bx || z < hb || z > H + hb ? 1 : 0; col[j] = fx[j] ? eMax : litoGrosor(p, L[Math.min(ni - 1, Math.max(0, Math.round((H + hb - z) / H * (ni - 1)))) * nx + Math.min(nx - 1, i)]); } litoSinVoladizo(col, fx, Hp / nz); for (let j = 0; j <= nz; j++) T[j * (nx + 1) + i] = col[j]; }
+  for (let i = 0; i <= nx; i++) { const db = Math.min(i, nx - i) * W / nx - 2.5, bx = db < 0; for (let j = 0; j <= nz; j++) { const z = Hp * j / nz; fx[j] = bx || z < hb || z > H + hb ? 1 : 0; col[j] = fx[j] ? eMax : litoRefuerzo(eMax, db, litoGrosor(p, L[Math.min(ni - 1, Math.max(0, Math.round((H + hb - z) / H * (ni - 1)))) * nx + Math.min(nx - 1, i)])); } litoSinVoladizo(col, fx, Hp / nz); for (let j = 0; j <= nz; j++) T[j * (nx + 1) + i] = col[j]; }
   const m = K.newMesh(), P = m.pos, I = m.idx, M1 = (nx + 1) * (nz + 1), lz = new Float32Array(2 * M1).fill(1), q = (j, i) => j * (nx + 1) + i;
   for (const cara of [1, 0]) for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const z = Hp * j / nz, [X, Y, a, b] = Cv.X(W * i / nx - W / 2, v(z)), t = cara ? T[q(j, i)] : 0; if (cara) lz[q(j, i)] = Math.min(1, Math.exp(-1.15 * Math.max(0, t - eMin))); P.push(X + a * t, Y + b * t, z); }
   const quad = (a, b, c, d) => I.push(a, b, c, a, c, d);
@@ -789,7 +793,7 @@ function gLitoLampara(p) {
       const L = litoClaridad(cv, nI, nJ, p);
       const W = 2 * T, Hp = H + 6;
       const m = litoCara(W, Hp, (i, j, nx, ny) => { const t = -T + W * i / (nx - 1), z = Hp * (1 - j / (ny - 1)); if (Math.abs(t) > a - 4 || z < 3 || z > H + 3) return eMax;
-        const ii = Math.min(nI - 1, Math.max(0, Math.round((t + a - 4) / (2 * (a - 4)) * (nI - 1)))), jj = Math.min(nJ - 1, Math.max(0, Math.round((H + 3 - z) / H * (nJ - 1)))); return litoGrosor(p, L[jj * nI + ii]); }, paso,
+        const ii = Math.min(nI - 1, Math.max(0, Math.round((t + a - 4) / (2 * (a - 4)) * (nI - 1)))), jj = Math.min(nJ - 1, Math.max(0, Math.round((H + 3 - z) / H * (nJ - 1)))); return litoRefuerzo(eMax, a - 4 - Math.abs(t), litoGrosor(p, L[jj * nI + ii])); }, paso,
         (i, j, nx, ny) => { const z = Hp * (1 - j / (ny - 1)); return z < 3 || z > H + 3; });
       litoLuz(m, (x, y) => -y, eMin); out.push(LM('Cara ' + (c + 1), m, C.translucido));
     }
@@ -812,7 +816,7 @@ function gLitoLampara(p) {
       marco = K.keep(K.keep(marco.rotate([180, 0, 0])).translate([0, 0, zTop - 4 + Lh]));
       out.unshift(LM('Base con cilindro', solid(base), C.negro), LM('Marco con columnas', solid(marco), C.negro));
       return { layers: litoFila(out), placas: [...[1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: ['Cara ' + c], ajustes: LITO_LAM })), { nombre: 'Base con cilindro', partes: ['Base con cilindro'] }, { nombre: 'Marco con columnas', partes: ['Marco con columnas'] }],
-        note: `Cubo de litofanía para tira LED USB de 5 V y ${+p.tiraAncho || 10} mm de ancho (cilindro de ${Math.round(2 * tira.R)} mm; para cubrirlo entero hacen falta unos ${tira.largo} cm de tira). Son 2 piezas negras (base con el cilindro y marco con las columnas, que se imprime boca abajo) y 4 caras. Cada pieza sale en su placa de Bambu. Imprime las caras de pie, en blanco, con relleno 100 % y borde de adherencia (brim). Monta: mete la tira desde abajo por la ranura que hay junto al cilindro, enróllala en espiral hacia arriba (con su adhesivo) y sujeta el final con una brida o una pinza; el cable va por el canal de debajo de la base y sale por un lado. Con el marco boca abajo, mete las 4 caras por las ranuras de las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y cierra apretando la base: los tetones de las columnas entran a presión en sus agujeros.` };
+        note: `Cubo de litofanía para tira LED USB de 5 V y ${+p.tiraAncho || 10} mm de ancho (cilindro de ${Math.round(2 * tira.R)} mm; para cubrirlo entero hacen falta unos ${tira.largo} cm de tira). Son 2 piezas negras (base con el cilindro y marco con las columnas, que se imprime boca abajo) y 4 caras. Cada pieza sale en su placa de Bambu. Imprime las caras de pie, en blanco, con relleno 100 %, borde de adherencia (brim) y velocidad baja (el proyecto de Bambu ya lo lleva). Monta: mete la tira desde abajo por la ranura que hay junto al cilindro, enróllala en espiral hacia arriba (con su adhesivo) y sujeta el final con una brida o una pinza; el cable va por el canal de debajo de la base y sale por un lado. Con el marco boca abajo, mete las 4 caras por las ranuras de las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y cierra apretando la base: los tetones de las columnas entran a presión en sus agujeros.` };
     }
     /* la tapa apoya en las columnas con su hueco de 4 mm: el cilindro de la tira acaba 3 mm por debajo */
     let base = K.union([losa(0, HB), col(HB - 1, zTop)]);
@@ -823,7 +827,7 @@ function gLitoLampara(p) {
     if (p.imanes) base = K.subtract(base, iman(zTop - imH - 0.2, zTop + 1));
     const tapa = K.subtract(losa(0, Lh), col(zf, Lh + 1, h), ranura(Lh - 3, Lh + 1), ...(p.imanes ? [iman(zf - imH - 0.2, zf + 0.5)] : []));
     out.unshift(LM('Base con columnas', solid(base), C.negro), LM('Tapa', solid(tapa), C.negro));
-    return { layers: litoFila(out), placas: [...[1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: ['Cara ' + c], ajustes: LITO_LAM })), { nombre: 'Base con columnas', partes: ['Base con columnas'] }, { nombre: 'Tapa', partes: ['Tapa'] }], note: 'Cubo de litofanía ' + (p.luz === 'vela' ? 'para vela LED de té. ' : 'para el kit de luz MH001. ') + 'Cada pieza sale en su placa de Bambu. ' + (p.imanes ? `Lleva 8 imanes de ${p.imanD || 6} × ${p.imanH || 2} mm (4 en las columnas y 4 en la tapa): pégalos con una gota de pegamento y fíjate en que se atraigan antes de que seque. ` : '') + 'Imprime las caras de pie, en blanco, con relleno 100 % y borde de adherencia (brim). Monta: disco LED en la base, cable por la ranura, caras deslizando por las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y la tapa encima.' };
+    return { layers: litoFila(out), placas: [...[1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: ['Cara ' + c], ajustes: LITO_LAM })), { nombre: 'Base con columnas', partes: ['Base con columnas'] }, { nombre: 'Tapa', partes: ['Tapa'] }], note: 'Cubo de litofanía ' + (p.luz === 'vela' ? 'para vela LED de té. ' : 'para el kit de luz MH001. ') + 'Cada pieza sale en su placa de Bambu. ' + (p.imanes ? `Lleva 8 imanes de ${p.imanD || 6} × ${p.imanH || 2} mm (4 en las columnas y 4 en la tapa): pégalos con una gota de pegamento y fíjate en que se atraigan antes de que seque. ` : '') + 'Imprime las caras de pie, en blanco, con relleno 100 %, borde de adherencia (brim) y velocidad baja (el proyecto de Bambu ya lo lleva). Monta: disco LED en la base, cable por la ranura, caras deslizando por las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y la tapa encima.' };
   }
   /* A, B, D: pantalla redonda o cónica */
   if (tipo === 'E') return litoEsfera(p, h, eMin, eMax, paso, out);

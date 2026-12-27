@@ -73,6 +73,13 @@ function malla(pt) {
   for (let i = 0; i < I.length; i += 3) t.push(`<triangle v1="${I[i]}" v2="${I[i + 1]}" v3="${I[i + 2]}"/>`);
   return `<object id="${pt.id}" type="model"><mesh><vertices>${v.join('')}</vertices><triangles>${t.join('')}</triangles></mesh></object>`;
 }
+/* ajustes de un objeto. 'velocidades' (mm/s) son topes: en el perfil hay un valor por variante de extrusor, así que se
+   escribe la lista entera, con la misma longitud, sin subir nunca la velocidad de fábrica */
+function deObjeto(ajustes, json) {
+  const { velocidades, ...out } = ajustes || {}; if (!velocidades) return out; const cfg = JSON.parse(json);
+  for (const [k, v] of Object.entries(velocidades)) { const f = cfg[k]; if (Array.isArray(f) && f.length) out[k] = f.map(x => String(Math.min(v, parseFloat(x) || v))).join(','); }
+  return out;
+}
 /* el archivo: un .3mf de proyecto (Blob) */
 async function proyecto(parts, placas, impresora, titulo) {
   const pl = plan(parts, placas); const json = await ajustesProyecto(pl.filamentos, impresora);
@@ -83,7 +90,7 @@ async function proyecto(parts, placas, impresora, titulo) {
       recursos.push(`<object id="${o.id}" type="model"><components>${o.partes.map(pt => `<component objectid="${pt.id}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>`).join('')}</components></object>`);
       build.push(`<item objectid="${o.id}" transform="1 0 0 0 1 0 0 0 1 ${q(o.x)} ${q(o.y)} 0" printable="1"/>`);
       config.push(`<object id="${o.id}"><metadata key="name" value="${xml(o.nombre)}"/><metadata key="extruder" value="${o.partes[0].filamento}"/>` +
-        Object.entries(o.ajustes || {}).map(([k, v]) => `<metadata key="${xml(k)}" value="${xml(v)}"/>`).join('') +
+        Object.entries(deObjeto(o.ajustes, json)).map(([k, v]) => `<metadata key="${xml(k)}" value="${xml(v)}"/>`).join('') +
         o.partes.map(pt => `<part id="${pt.id}" subtype="normal_part"><metadata key="name" value="${xml(pt.nombre)}"/><metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/><metadata key="extruder" value="${pt.filamento}"/></part>`).join('') + `</object>`);
       inst.push(`<model_instance><metadata key="object_id" value="${o.id}"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="${o.id}"/></model_instance>`);
     }

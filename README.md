@@ -36,6 +36,8 @@ Fotos en relieve que se ven al encender la luz.
 
 **Soportes:** la media esfera y las dos mitades de los globos los necesitan por dentro, y el proyecto de Bambu ya los lleva activados. En las demás, el relieve y la forma se limitan a 45° para imprimir sin soportes; si unas medidas pasan de ahí, la nota del modelo lo avisa.
 
+**Ajustes de impresión:** el proyecto de Bambu lleva las piezas con foto con todo paredes (en vez de relleno en zigzag) y velocidad baja, solo en esas piezas. Con el perfil normal, los bordes finos vibran y se deshacen en la parte alta.
+
 **Prueba de encaje:** una casilla saca solo la pieza que encaja en la luz o en el soporte, para probarla antes de imprimir todo.
 
 ## Probarla en local
