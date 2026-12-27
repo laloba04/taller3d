@@ -637,7 +637,23 @@ function thumbLuz(r, W, H) {
     x.fillStyle = x.strokeStyle = `rgb(${255 * v | 0},${209 * v | 0},${140 * v | 0})`; x.beginPath(); x.moveTo(ox + o[a] * s, oy - o[a + 1] * s); x.lineTo(ox + o[b] * s, oy - o[b + 1] * s); x.lineTo(ox + o[c] * s, oy - o[c + 1] * s); x.closePath(); x.fill(); x.stroke(); }
   return cv;
 }
+/* miniatura de un modelo que se monta: las piezas en su sitio, en perspectiva isométrica (con búfer de profundidad, al doble de tamaño) */
+function thumbMontada(r, W, H) {
+  const S = 2, w = W * S, h = H * S, a = -0.38, t = 0.42, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(t), st = Math.sin(t), Q = []; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const L of r.layers) { const P = L.mesh.pos, M = L.montaje, o = new Float32Array(P.length);
+    for (let i = 0; i < P.length; i += 3) { const [x, y, z] = [0, 1, 2].map(k => P[i] * M[k] + P[i + 1] * M[4 + k] + P[i + 2] * M[8 + k] + M[12 + k]); const u = x * ca - y * sa, v = x * sa + y * ca;
+      o[i] = u; o[i + 1] = z * ct + v * st; o[i + 2] = z * st - v * ct; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, o[i + 1]); y1 = Math.max(y1, o[i + 1]); }
+    Q.push([o, L.mesh.idx, hex(L.color)]); }
+  const s = Math.min((w - 40) / (x1 - x0), (h - 40) / (y1 - y0)), ox = w / 2 - (x0 + x1) / 2 * s, oy = h / 2 + (y0 + y1) / 2 * s, Z = new Float32Array(w * h).fill(-Infinity), id = new ImageData(w, h), D = id.data;
+  for (const [o, I, c] of Q) for (let k = 0; k < I.length; k += 3) { const A = I[k] * 3, B = I[k + 1] * 3, C = I[k + 2] * 3, ux = o[B] - o[A], uy = o[B + 1] - o[A + 1], uz = o[B + 2] - o[A + 2], vx = o[C] - o[A], vy = o[C + 1] - o[A + 1], vz = o[C + 2] - o[A + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; if (nz <= 0) continue;
+    const q = 0.5 + 0.5 * Math.max(0, (-0.3 * nx + 0.6 * ny + 0.74 * nz) / Math.hypot(nx, ny, nz)), X = [A, B, C].map(i => ox + o[i] * s), Y = [A, B, C].map(i => oy - o[i + 1] * s), det = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (!det) continue;
+    for (let y = Math.max(0, Math.floor(Math.min(...Y))); y <= Math.min(h - 1, Math.ceil(Math.max(...Y))); y++) for (let x = Math.max(0, Math.floor(Math.min(...X))); x <= Math.min(w - 1, Math.ceil(Math.max(...X))); x++) {
+      const b = ((x + 0.5 - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (y + 0.5 - Y[0])) / det, g = ((X[1] - X[0]) * (y + 0.5 - Y[0]) - (x + 0.5 - X[0]) * (Y[1] - Y[0])) / det; if (b < 0 || g < 0 || b + g > 1) continue;
+      const z = o[A + 2] + b * uz + g * vz, m = y * w + x; if (z <= Z[m]) continue; Z[m] = z; D[m * 4] = c[0] * q; D[m * 4 + 1] = c[1] * q; D[m * 4 + 2] = c[2] * q; D[m * 4 + 3] = 255; } }
+  const t2 = mkCanvas(w, h), cv = mkCanvas(W, H), x = cv.getContext('2d'); t2.getContext('2d').putImageData(id, 0, 0); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.shadowColor = 'rgba(0,0,0,.18)'; x.shadowBlur = 3; x.shadowOffsetY = 1; x.drawImage(t2, 0, 0, W, H); return cv;
+}
 function renderThumb(r, W = 240, H = 180) {
+  if (r.layers.some(L => L.montaje)) return thumbMontada(r, W, H);
   if (r.layers.some(L => L.mesh && L.mesh.luz)) return thumbLuz(r, W, H);
   const cv = mkCanvas(W, H); const x = cv.getContext('2d');
   const items = r.layers.filter(L => L.mask || L.mesh).sort((a, b) => (a.z1 ?? 0) - (b.z1 ?? 0));
@@ -744,5 +760,5 @@ function demoImage(kind = 'dibujo') {
 
 return { IS_DOM, canvas: mkCanvas, setFontSource, useManifold, hasCSG, csgFree, mf: () => MF, keep, maskSolid, meshSolid, union, subtract, intersect, solidMesh, checkMesh, unionMeshes, renderThumb,
   traceLoops, makeQR, tube, threadProfile, shell, maskHeightMesh, translateMesh, mergeMeshes, signedDist, level, MESH_WARN, setQuality, QUALITY, FONTS, font, loadFont, measure, fitSize, frame, or, and, sub, inv, count, edt, dilate, erode, close, open, outline, ring, fillHoles, bbox, extreme, shift, mirrorTo, components,
-  SHAPES, shapePath, PATTERNS, snowflake, wifiIcon, star, regPoly, roundRect, maskToMesh, meshFromMasks, meshFromMasksOk, fixOrientation, lathe, heightMesh, newMesh, toSTL, to3MF, agrupar, demoImage, rng };
+  SHAPES, shapePath, PATTERNS, snowflake, wifiIcon, star, regPoly, roundRect, extrude, maskToMesh, meshFromMasks, meshFromMasksOk, fixOrientation, lathe, heightMesh, newMesh, toSTL, to3MF, agrupar, demoImage, rng };
 })();

@@ -5,7 +5,7 @@ const { MODELS, CATEGORIES } = CAT;
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } for (const c of kids) e.append(c); return e; };
 const demoCache = {}; const demo = k => demoCache[k] || (demoCache[k] = K.demoImage(k));
-const state = { values: {}, colors: {}, offsets: {}, cat: null, model: null, result: null, gen: 0 };
+const state = { values: {}, colors: {}, offsets: {}, cat: null, model: null, result: null, gen: 0, montada: true };
 
 /* ---------- motor: Web Worker (segundo plano) o, si no se puede, la propia página ---------- */
 const Engine = (() => {
@@ -388,9 +388,9 @@ async function regenerate() {
     const res = await Engine.gen(m, vals(m));
     if (my === state.gen && state.model === m && !again) {
       const cols = state.colors[m.id] || (state.colors[m.id] = {});
-      res.parts.forEach(p => { if (cols[p.name]) p.color = cols[p.name]; });
+      res.parts.forEach(p => { const c = cols[p.de || p.name]; if (c) p.color = c; });
       const hayLuz = res.parts.some(p => p.mesh.luz); if (!hayLuz && state.encendida) { state.encendida = false; $('#btn-luz').classList.remove('on'); $('#viewer').classList.remove('noche'); }
-      $('#btn-luz').classList.toggle('hidden', !hayLuz); $('#btn-frente').classList.toggle('hidden', !hayLuz);
+      $('#btn-luz').classList.toggle('hidden', !hayLuz); const hayMontaje = res.parts.some(p => p.montaje); $('#btn-frente').classList.toggle('hidden', !hayLuz && !hayMontaje); $('#btn-montada').classList.toggle('hidden', !hayMontaje);
       state.result = res; showMeshes(res.parts); renderLayers(res.parts);
       const imp = $('#dl-impresora'); imp.classList.toggle('hidden', !res.placas); if (res.placas) { try { imp.querySelector('select').value = localStorage.getItem('t3d-impresora') || 'A1'; } catch (e) { } }
       const note = [m.note, res.note].filter(Boolean).join(' '); $('#m-note').textContent = note; $('#m-note').classList.toggle('hidden', !note);
@@ -403,8 +403,11 @@ function showErr(t) { $('#err').textContent = t; $('#err').classList.remove('hid
 function hideErr() { $('#err').classList.add('hidden'); }
 function renderLayers(parts) {
   const box = $('#layers'); box.innerHTML = ''; const cols = state.colors[state.model.id];
-  parts.forEach((p, i) => { const c = el('input', { type: 'color', value: p.color }); c.addEventListener('input', () => { p.color = c.value; cols[p.name] = c.value; meshes[i] && meshes[i].material.color.set(c.value); });
-    box.append(el('div', { class: 'layer' }, c, el('span', {}, p.name), el('small', {}, p.z1 !== undefined ? `${p.z0.toFixed(1)}–${p.z1.toFixed(1)} mm` : ''))); });
+  /* las piezas repetidas (p. ej. 20 placas de nombre) comparten un solo color: 'de' dice de qué son */
+  const vistos = new Set();
+  parts.forEach(p => { const de = p.de || p.name; if (p.de) { if (vistos.has(de)) return; vistos.add(de); }
+    const c = el('input', { type: 'color', value: p.color }); c.addEventListener('input', () => { cols[de] = c.value; parts.forEach((q, j) => { if (q === p || (p.de && q.de === de)) { q.color = c.value; meshes[j] && meshes[j].material.color.set(c.value); } }); });
+    box.append(el('div', { class: 'layer' }, c, el('span', {}, de), el('small', {}, p.z1 !== undefined ? `${p.z0.toFixed(1)}–${p.z1.toFixed(1)} mm` : ''))); });
 }
 async function download() {
   const r = state.result, m = state.model; if (!r || !r.parts.length) return; const btn = $('#btn-dl'); btn.disabled = true; $('#dl-msg').textContent = 'Preparando archivos…';
@@ -413,7 +416,7 @@ async function download() {
     const base = m.id + (tag ? '-' + tag : '');
     const readme = `${m.name}\nGenerado con Taller 3D.\n\n${base}.3mf: cada capa es una pieza con su color (asígnale filamento en el laminador).\n${base}.stl: {STL}\n\nPiezas:\n` + r.parts.map(p => `- ${p.name}${p.z1 !== undefined ? ` (z ${p.z0}–${p.z1} mm)` : ''}`).join('\n') + '\n';
     const impresora = $('#dl-impresora select').value; try { localStorage.setItem('t3d-impresora', impresora); } catch (e) { }
-    const readme2 = r.placas ? readme.replace('cada capa es una pieza con su color (asígnale filamento en el laminador).', `proyecto de Bambu Studio (${impresora}) con cada pieza en su placa: ` + r.placas.map((p, i) => `${i + 1}) ${p.nombre}`).join(', ') + '.') : readme;
+    const readme2 = r.placas ? readme.replace('cada capa es una pieza con su color (asígnale filamento en el laminador).', `proyecto de Bambu Studio (${impresora}) repartido en placas: ` + r.placas.map((p, i) => `${i + 1}) ${p.nombre}`).join(', ') + '.') : readme;
     const { blob, bambu } = await Engine.zip({ parts: partsColocadas(r.parts).map(p => ({ name: p.name, color: p.color, mesh: p.mesh })), title: m.name, base, readme: readme2, placas: r.placas, impresora });
     $('#dl-msg').textContent = await saveFile(base + '.zip', blob) + (bambu && bambu !== 'ok' ? ' Ojo: no se han podido bajar los ajustes de Bambu, así que el 3MF va sin placas (' + bambu + ').' : '');
   } catch (e) { console.error(e); $('#dl-msg').textContent = 'Error al crear los archivos: ' + (e.message || e); }
@@ -431,7 +434,8 @@ function initViewer() {
   group = new THREE.Group(); scene.add(group);
   controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
   new ResizeObserver(resize).observe(box); resize();
-  $('#btn-top').onclick = () => fit(true); $('#btn-iso').onclick = () => fit(false); $('#btn-atras').onclick = () => fit('atras'); $('#btn-frente').onclick = () => fit('frente');
+  $('#btn-top').onclick = () => fit(true); $('#btn-iso').onclick = () => fit(false); $('#btn-atras').onclick = () => fit('atras'); $('#btn-frente').onclick = () => { if (!state.montada && state.result && state.result.parts.some(p => p.montaje)) setMontada(true); fit('frente'); };
+  $('#btn-montada').onclick = () => setMontada(!state.montada); $('#btn-montada').classList.toggle('on', state.montada);
   $('#btn-mover').onclick = () => setMover(!mover);
   $('#btn-luz').onclick = () => { state.encendida = !state.encendida; $('#btn-luz').classList.toggle('on', state.encendida); $('#viewer').classList.toggle('noche', state.encendida); grid.visible = !state.encendida; if (state.result) showMeshes(state.result.parts); };
   $('#btn-recolocar').onclick = () => { const k = state.model && state.model.id; if (k) delete state.offsets[k]; aplicarOffsets(); };
@@ -442,7 +446,9 @@ function initViewer() {
    Las partes cuyas huellas se tocan forman una pieza (p. ej. una malla y su diseño) y se mueven juntas.
    El desplazamiento se guarda por modelo y se aplica al descargar. */
 let mover = false, grupos = [], arr = null; const ray = new THREE.Raycaster(), plano = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-function setMover(on) { mover = on; $('#btn-mover').classList.toggle('on', on); controls.enableRotate = !on; renderer.domElement.style.cursor = on ? 'grab' : ''; }
+function setMover(on) { mover = on; if (on && state.montada && state.result && state.result.parts.some(p => p.montaje)) setMontada(false); $('#btn-mover').classList.toggle('on', on); controls.enableRotate = !on; renderer.domElement.style.cursor = on ? 'grab' : ''; }
+/* montada: las piezas en su sitio, como quedan en la mesa (solo en la vista; se descargan tumbadas para imprimir) */
+function setMontada(on) { state.montada = on; $('#btn-montada').classList.toggle('on', on); if (on && mover) setMover(false); if (state.result) { state.refit = true; showMeshes(state.result.parts); } }
 const agrupar = parts => K.agrupar(parts);
 const offs = () => { const k = state.model && state.model.id; if (!k) return []; const o = state.offsets[k]; return o && o.n === grupos.length ? o.v : []; };
 function aplicarOffsets() {
@@ -484,7 +490,7 @@ function showMeshes(parts) {
     const ng = g.toNonIndexed(); g.dispose(); ng.computeVertexNormals();
     let mat; if (conLuz) mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
     else mat = new THREE.MeshStandardMaterial({ color: state.encendida ? new THREE.Color(p.color).multiplyScalar(0.25) : p.color, roughness: 0.62, metalness: 0.02, flatShading: false });
-    const mesh = new THREE.Mesh(ng, mat); group.add(mesh); meshes.push(mesh); }
+    const mesh = new THREE.Mesh(ng, mat); if (state.montada && p.montaje) { mesh.matrixAutoUpdate = false; mesh.matrix.fromArray(p.montaje); } group.add(mesh); meshes.push(mesh); }
   grupos = agrupar(parts); aplicarOffsets();
   if (state.refit) { fit(false); state.refit = false; }
 }

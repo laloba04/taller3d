@@ -12,7 +12,7 @@ async function fontsFor(m, v) {
 function toParts(r) {
   const parts = [];
   for (const L of r.layers) {
-    if (L.mesh) { if (L.mesh.idx.length) parts.push({ name: L.name, color: L.color, mesh: L.mesh }); continue; }
+    if (L.mesh) { if (L.mesh.idx.length) parts.push({ name: L.name, color: L.color, mesh: L.mesh, ...(L.montaje ? { montaje: L.montaje, de: L.de } : {}) }); continue; }
     if (!L.mask || !K.count(L.mask) || L.z1 <= L.z0) continue;
     const mesh = K.meshFromMasksOk(r.F, L);
     if (mesh.idx.length) parts.push({ name: L.name, color: L.color, mesh, z0: L.z0, z1: L.z1 });

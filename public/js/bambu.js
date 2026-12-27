@@ -57,13 +57,17 @@ async function ajustesProyecto(colores, cual = 'A1') {
 function plan(parts, placas) {
   const filamentos = [], fil = c => { const h = hex(c); let i = filamentos.indexOf(h); if (i < 0) i = filamentos.push(h) - 1; return i + 1; };
   const cols = Math.max(1, Math.ceil(Math.sqrt(placas.length))); let id = 1; const out = [];
-  placas.forEach((pl, k) => {
-    const ps = pl.partes.map(n => parts.find(p => p.name === n)).filter(Boolean); if (!ps.length) return;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity;
-    for (const p of ps) { const P = p.mesh.pos; for (let i = 0; i < P.length; i += 3) { if (P[i] < x0) x0 = P[i]; if (P[i] > x1) x1 = P[i]; if (P[i + 1] < y0) y0 = P[i + 1]; if (P[i + 1] > y1) y1 = P[i + 1]; if (P[i + 2] < z0) z0 = P[i + 2]; } }
-    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, objId = id++;
-    out.push({ nombre: pl.nombre, objetos: [{ id: objId, nombre: pl.nombre, ajustes: pl.ajustes, x: (k % cols) * PASO + CAMA / 2, y: -Math.floor(k / cols) * PASO + CAMA / 2,
-      partes: ps.map(p => ({ id: id++, nombre: p.name, filamento: fil(p.color), mesh: p.mesh, d: [-mx, -my, -z0] })) }] });
+  placas.forEach((pl, k) => { const objetos = [];
+    /* normalmente la placa entera es un objeto; con 'objetos' lleva varios sueltos, cada uno en su sitio (mm desde el centro) */
+    for (const ob of pl.objetos || [pl]) {
+      const ps = ob.partes.map(n => parts.find(p => p.name === n)).filter(Boolean); if (!ps.length) continue;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity;
+      for (const p of ps) { const P = p.mesh.pos; for (let i = 0; i < P.length; i += 3) { if (P[i] < x0) x0 = P[i]; if (P[i] > x1) x1 = P[i]; if (P[i + 1] < y0) y0 = P[i + 1]; if (P[i + 1] > y1) y1 = P[i + 1]; if (P[i + 2] < z0) z0 = P[i + 2]; } }
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, objId = id++;
+      objetos.push({ id: objId, nombre: ob.nombre, ajustes: ob.ajustes || pl.ajustes, x: (k % cols) * PASO + CAMA / 2 + (ob.x || 0), y: -Math.floor(k / cols) * PASO + CAMA / 2 + (ob.y || 0),
+        partes: ps.map(p => ({ id: id++, nombre: p.name, filamento: fil(p.color), mesh: p.mesh, d: [-mx, -my, -z0] })) });
+    }
+    if (objetos.length) out.push({ nombre: pl.nombre, objetos });
   });
   return { filamentos, placas: out };
 }
