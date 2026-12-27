@@ -416,7 +416,7 @@ function litoSegs(p) { const eT = (+p.pared || 0.8) + (+p.eMax || 3.2), H = +p.a
   const Rb = (p.tipo === 'F' ? +p.diamAbajo || 140 : p.ancho) / 2 - eT, Rt = p.tipo === 'D' ? Rb * 0.72 : p.tipo === 'F' ? (+p.diamArriba || 90) / 2 - eT : Rb; return { n: N, nombre: 'Parte', w: 2 * Math.PI * ((Rb + Rt) / 2 + eT / 2) / N, h: H, tapa: p.tipo === 'B' ? 2 * (Rt - 2) : 0 }; }
 const LITO_TAPA = 9;
 /* ajustes de laminado de las piezas con foto: macizas (la luz pasa según el grosor) y con borde de adherencia */
-const LITO_LAM = { sparse_infill_density: '100%', skeleton_infill_density: '100%', skin_infill_density: '100%', brim_type: 'outer_only', brim_width: '5', brim_object_gap: '0',
+const LITO_LAM = { enable_support: '0', sparse_infill_density: '100%', skeleton_infill_density: '100%', skin_infill_density: '100%', brim_type: 'outer_only', brim_width: '5', brim_object_gap: '0',
   /* todo paredes en vez de relleno en zigzag, y despacio: con el perfil normal los bordes finos vibran y se deshacen en la parte alta */
   wall_loops: '10', wall_generator: 'arachne', velocidades: { outer_wall_speed: 60, inner_wall_speed: 80, sparse_infill_speed: 80, internal_solid_infill_speed: 80, gap_infill_speed: 50 } };   /* capas de la foto de la tapa (tipo B) */
 /* dibuja las capas de una parte: zona de W×H px que mide Wmm×Hmm. Imagen: auto = cubre la parte; si no, cx, cy (mm desde el centro), w (mm), rot (°).
@@ -522,6 +522,14 @@ function litoHuecoLed(zTop, h, bajo, p = {}) {
   return l;
 }
 /* coloca las piezas en fila (x) separadas 10 mm, centradas en y */
+/* orejas: dos láminas de 0,6 mm bajo las esquinas de una cara, para que no se levante al enfriarse (el brim solo tiene una capa
+   y se rompe). Se cortan al acabar. Van como pieza aparte, encima de la cara ya colocada: el laminador las funde */
+function litoOrejas(cara, alto = 0.6) {
+  const P = cara.mesh.pos; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
+  const cy = (y0 + y1) / 2, m = K.solidMesh(K.union([x0, x1].map(x => mCyl(alto, 10, 10, 0, 64, x, cy)))); return LM(cara.name + ': orejas', m, cara.color);
+}
+const litoCaras = (list, p) => { litoFila(list, p.orejas === false ? 10 : 26); return p.orejas === false ? list : [...list, ...list.filter(l => /^Cara \d$/.test(l.name)).map(l => litoOrejas(l))]; };
+const litoPlacasCaras = p => [1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: p.orejas === false ? ['Cara ' + c] : ['Cara ' + c, 'Cara ' + c + ': orejas'], ajustes: LITO_LAM }));
 function litoFila(list, gap = 10) {
   const bb = list.map(L => { const P = L.mesh.pos; let a = [Infinity, Infinity, Infinity], b = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < P.length; i += 3) for (let c = 0; c < 3; c++) { if (P[i + c] < a[c]) a[c] = P[i + c]; if (P[i + c] > b[c]) b[c] = P[i + c]; } return [a, b]; });
   const tot = bb.reduce((s, [a, b]) => s + b[0] - a[0], 0) + gap * (list.length - 1); let x = -tot / 2;
@@ -815,8 +823,8 @@ function gLitoLampara(p) {
       marco = K.subtract(marco, ranura(HB - 1, zTop - 1));
       marco = K.keep(K.keep(marco.rotate([180, 0, 0])).translate([0, 0, zTop - 4 + Lh]));
       out.unshift(LM('Base con cilindro', solid(base), C.negro), LM('Marco con columnas', solid(marco), C.negro));
-      return { layers: litoFila(out), placas: [...[1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: ['Cara ' + c], ajustes: LITO_LAM })), { nombre: 'Base con cilindro', partes: ['Base con cilindro'] }, { nombre: 'Marco con columnas', partes: ['Marco con columnas'] }],
-        note: `Cubo de litofanía para tira LED USB de 5 V y ${+p.tiraAncho || 10} mm de ancho (cilindro de ${Math.round(2 * tira.R)} mm; para cubrirlo entero hacen falta unos ${tira.largo} cm de tira). Son 2 piezas negras (base con el cilindro y marco con las columnas, que se imprime boca abajo) y 4 caras. Cada pieza sale en su placa de Bambu. Imprime las caras de pie, en blanco, con relleno 100 %, borde de adherencia (brim) y velocidad baja (el proyecto de Bambu ya lo lleva). Monta: mete la tira desde abajo por la ranura que hay junto al cilindro, enróllala en espiral hacia arriba (con su adhesivo) y sujeta el final con una brida o una pinza; el cable va por el canal de debajo de la base y sale por un lado. Con el marco boca abajo, mete las 4 caras por las ranuras de las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y cierra apretando la base: los tetones de las columnas entran a presión en sus agujeros.` };
+      return { layers: litoCaras(out, p), placas: [...litoPlacasCaras(p), { nombre: 'Base con cilindro', partes: ['Base con cilindro'] }, { nombre: 'Marco con columnas', partes: ['Marco con columnas'] }],
+        note: `Cubo de litofanía para tira LED USB de 5 V y ${+p.tiraAncho || 10} mm de ancho (cilindro de ${Math.round(2 * tira.R)} mm; para cubrirlo entero hacen falta unos ${tira.largo} cm de tira). Son 2 piezas negras (base con el cilindro y marco con las columnas, que se imprime boca abajo) y 4 caras. Cada pieza sale en su placa de Bambu. Imprime las caras de pie, en blanco, con relleno 100 %, borde de adherencia (brim) y velocidad baja (el proyecto de Bambu ya lo lleva).${p.orejas === false ? '' : ' Las orejas de las esquinas sujetan la cara a la cama: córtalas a ras con un cúter antes de montar. En la P2S, pon el ventilador auxiliar a 0 y la cama a 60 °C en los ajustes del filamento blanco: sopla por la derecha y levanta esa esquina.'} Monta: mete la tira desde abajo por la ranura que hay junto al cilindro, enróllala en espiral hacia arriba (con su adhesivo) y sujeta el final con una brida o una pinza; el cable va por el canal de debajo de la base y sale por un lado. Con el marco boca abajo, mete las 4 caras por las ranuras de las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y cierra apretando la base: los tetones de las columnas entran a presión en sus agujeros.` };
     }
     /* la tapa apoya en las columnas con su hueco de 4 mm: el cilindro de la tira acaba 3 mm por debajo */
     let base = K.union([losa(0, HB), col(HB - 1, zTop)]);
@@ -827,7 +835,7 @@ function gLitoLampara(p) {
     if (p.imanes) base = K.subtract(base, iman(zTop - imH - 0.2, zTop + 1));
     const tapa = K.subtract(losa(0, Lh), col(zf, Lh + 1, h), ranura(Lh - 3, Lh + 1), ...(p.imanes ? [iman(zf - imH - 0.2, zf + 0.5)] : []));
     out.unshift(LM('Base con columnas', solid(base), C.negro), LM('Tapa', solid(tapa), C.negro));
-    return { layers: litoFila(out), placas: [...[1, 2, 3, 4].map(c => ({ nombre: 'Cara ' + c, partes: ['Cara ' + c], ajustes: LITO_LAM })), { nombre: 'Base con columnas', partes: ['Base con columnas'] }, { nombre: 'Tapa', partes: ['Tapa'] }], note: 'Cubo de litofanía ' + (p.luz === 'vela' ? 'para vela LED de té. ' : 'para el kit de luz MH001. ') + 'Cada pieza sale en su placa de Bambu. ' + (p.imanes ? `Lleva 8 imanes de ${p.imanD || 6} × ${p.imanH || 2} mm (4 en las columnas y 4 en la tapa): pégalos con una gota de pegamento y fíjate en que se atraigan antes de que seque. ` : '') + 'Imprime las caras de pie, en blanco, con relleno 100 %, borde de adherencia (brim) y velocidad baja (el proyecto de Bambu ya lo lleva). Monta: disco LED en la base, cable por la ranura, caras deslizando por las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y la tapa encima.' };
+    return { layers: litoCaras(out, p), placas: [...litoPlacasCaras(p), { nombre: 'Base con columnas', partes: ['Base con columnas'] }, { nombre: 'Tapa', partes: ['Tapa'] }], note: 'Cubo de litofanía ' + (p.luz === 'vela' ? 'para vela LED de té. ' : 'para el kit de luz MH001. ') + 'Cada pieza sale en su placa de Bambu. ' + (p.imanes ? `Lleva 8 imanes de ${p.imanD || 6} × ${p.imanH || 2} mm (4 en las columnas y 4 en la tapa): pégalos con una gota de pegamento y fíjate en que se atraigan antes de que seque. ` : '') + 'Imprime las caras de pie, en blanco, con relleno 100 %, borde de adherencia (brim) y velocidad baja (el proyecto de Bambu ya lo lleva).' + (p.orejas === false ? '' : ' Las orejas de las esquinas sujetan la cara a la cama: córtalas a ras con un cúter antes de montar. En la P2S, pon el ventilador auxiliar a 0 y la cama a 60 °C en los ajustes del filamento blanco: sopla por la derecha y levanta esa esquina.') + ' Monta: disco LED en la base, cable por la ranura, caras deslizando por las columnas con el relieve hacia fuera (si no, la foto se ve al revés) y la tapa encima.' };
   }
   /* A, B, D: pantalla redonda o cónica */
   if (tipo === 'E') return litoEsfera(p, h, eMin, eMax, paso, out);
@@ -2167,6 +2175,7 @@ const LITO_PARAMS = [
   ...Object.keys(LITO_FORMAS).map(t => sel('forma' + t, 'Medidas de partida', Object.keys(LITO_FORMAS[t])[0], { ...Object.fromEntries(Object.entries(LITO_FORMAS[t]).map(([k, e]) => [k, e[0]])), personal: 'Personalizadas' }, { show: q => q.tipo === t, alCambiar: v => ponForma(v, t) })),
   sel('esfera', 'Forma de partida', 'bola', { bola: 'Bola de Navidad · 63,5 mm', mesa: 'Globo de mesa · 120 mm (sobre el MH001)', techo325: 'Globo de techo 6″ · soporte de 3¼″', techo225: 'Globo de techo · soporte de 2¼″', colgante: 'Globo colgante grande · 180 mm', plano125: 'Fondo plano · 125 mm', plano145: 'Fondo plano, base ancha · 145 mm', plano105: 'Fondo plano pequeño · 105 mm', personal: 'Personalizada' },
     { show: q => q.tipo === 'E', alCambiar: v => { const e = LITO_ESF[v.esfera]; if (!e) return []; Object.assign(v, { diam: e.diam, boca: e.boca, cuello: e.cuello, labio: e.labio, banda: e.banda, bocaArriba: e.arriba, baseEsf: !!e.base }); return ['diam', 'boca', 'cuello', 'labio', 'banda', 'bocaArriba', 'baseEsf']; } }),
+  chk('orejas', 'Orejas para que las caras no se despeguen (se cortan después)', true, { show: q => q.tipo === 'C' }),
   num('diam', 'Diámetro de la esfera', 63.5, 40, 250, 0.5, { show: esT('EH') }),
   num('traseraD', 'Hueco de atrás (0 = todo abierto)', 140, 0, 240, 0.5, { show: esT('H') }), num('tornilloD', 'Agujero para tornillo en el centro (0 = sin agujero)', 0, 0, 30, 0.5, { show: esT('H') }),
   num('banda', 'Alto de la foto (grados)', 90, 20, 170, 5, { unit: '°', show: q => q.tipo === 'E' }),

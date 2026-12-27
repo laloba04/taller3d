@@ -25,7 +25,7 @@ Los modelos se calculan en el navegador, sin cuentas, y las imágenes que subes 
 
 Fotos en relieve que se ven al encender la luz.
 
-- **Lámpara de litofanía** (en *Lámparas*): cilindro, cilindro con foto en la tapa, cubo y cónica con pie.
+- **Lámpara de litofanía** (en *Lámparas*): cilindro, cilindro con foto en la tapa, cubo y cónica con pie. Las caras del cubo llevan orejas finas en las esquinas de abajo para que no se despeguen de la cama (se cortan después; se pueden quitar).
 - **Formas con foto** (sección propia, 14 modelos): esfera o globo, globo de fondo plano, media esfera, tulipa, jarrón, campana, calabaza, lámpara moderna, columnas poligonal, helicoidal y de anillos, y paneles curvo, ondulado y esculpido.
 
 **Luz:** kit MH001, vela LED de té o tira LED USB. Las formas de tubo también se pueden hacer para colgar. Con bombilla, usa solo LED de poco calor.

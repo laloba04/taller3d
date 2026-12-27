@@ -90,7 +90,7 @@ def main():
         if not z['joined']: fails.append(('zip abre-gen', z))
         # nombre unido en letra incrustada y lámpara (no es lo de por defecto)
         extra = page.evaluate("""async () => { const E = __T3D.Engine, out = [];
-          for (const [id, ov] of [['mesa-placa', { logo: true, qr: true, soporte: 'pies', alto: 70, inclina: '30' }], ['mesa-placa', { varios: 'Ana | Dirección, Peggy', copias: 3, impresion: 'una' }],
+          for (const [id, ov] of [['lamp-litofania', { tipo: 'C', orejas: false }], ['mesa-placa', { logo: true, qr: true, soporte: 'pies', alto: 70, inclina: '30' }], ['mesa-placa', { varios: 'Ana | Dirección, Peggy', copias: 3, impresion: 'una' }],
             ['mesa-bloque', { texto: 'José Miguel', fuente: 'pacifico' }], ['mesa-organizador', { estilo: 'encajadas', reparto: 'grande', simbolo: 'corazon' }], ['mesa-organizador', { estilo: 'grandes', texto: 'Íñigo', fuente: 'anton', simbolo: 'huella' }], ['mesa-organizador', { estilo: 'caja', reparto: 'dos', simbolo: 'mariposa', tamNombre: 70 }], ['mesa-organizador', { reparto: 'grande-d', simbolo: 'copo', tamNombre: 60 }],
             ['mesa-letras', { tamNombre: 50 }], ['mesa-corazon', { tamNombre: 50 }],
             ['mesa-letras', { fondo: false, texto: 'Jorge Jiménez' }], ['mesa-corazon', { impresion: 'una', varios: 'Ana, Peggy', giro: 25, mueve: 80 }], ['mesa-corazon-base', { grabado: true, altoC: 100 }],
