@@ -1254,8 +1254,10 @@ function mesaNombre(n, f, alto, anchoMax, t, lengua, tam = 1) {
   const m = measure([n], f), s = Math.min(alto / measure(['H'], f).h, anchoMax / m.w) * tam, hT = m.h * s, b = m.L[0].b, mid = (m.top + m.bot) / 2, cy0 = -(b - mid) * s, baja = cy0 + hT / 2 > 0.12 * measure(['H'], f).h * s ? cy0 + hT / 2 : 0;
   const F = frame(m.w * s + 2, 2 * (hT + lengua + 4)), cy = cy0 - baja, T = and(F.text([n], f, s, 0, cy), F.rect(-F.W, -F.H, F.W, 0)), tb = Math.max(2, Math.round(t * 4) / 10);
   const pisa = bbox(F, and(T, F.rect(-F.W, -baja - 2, F.W, -baja))) || bbox(F, T), bar = or(F.rect(pisa.x0, -baja - 1.2, pisa.x1, 0.2), F.rect(pisa.x0 + 1, 0, pisa.x1 - 1, lengua));
-  const U = mesaUne(F, T, bar), sol = K.union([K.maskSolid(F, U, 0, tb), K.maskSolid(F, T, 0, t)]), bb = bbox(F, T);
-  return { F, T, mesh: K.solidMesh(sol), tb, x0: pisa.x0 + 1, x1: pisa.x1 - 1, w: bb.bw, h: -bb.y0, baja };
+  const U = mesaUne(F, T, bar), bb = bbox(F, T), X = F.W, x0 = pisa.x0 + 1, x1 = pisa.x1 - 1;
+  /* por debajo de la base solo queda la lengüeta: las letras apoyan planas (el píxel de la máscara podía bajar unas décimas) */
+  const sol = K.subtract(K.union([K.maskSolid(F, U, 0, tb), K.maskSolid(F, T, 0, t)]), mBox(-X, -F.H, tb, X, 0, t + 1), mBox(-X, -F.H, -1, x0 - 0.1, 0, t + 1), mBox(x1 + 0.1, -F.H, -1, X, 0, t + 1));
+  return { F, T, mesh: K.solidMesh(sol), tb, x0, x1, w: bb.bw, h: -bb.y0, baja };
 }
 /* silueta con contorno, rellena hasta abajo del todo (y = yb) y con las esquinas de los lados levantadas (mínimo 'lado' mm) */
 function mesaSilueta(F, T, o, yb, lado = 0, ancho = 0) {
@@ -1294,7 +1296,7 @@ function gMesaLetras(p) {
       let base = K.subtract(mesaCaja(L, D, HB, 3), mBox(q.x0 - h, yN - q.tb - h, HB - len - 0.4, q.x1 + h, yN + (p.fondo ? 0.01 : h), HB + 1)), cont = null, alto = q.h;
       if (p.fondo) { const F2 = frame(q.w + 2 * o + 2, 2 * (q.h + o + len + 3)), M = (() => { const S = F2.blank(), k = F2.res / q.F.res;   /* la misma máscara en un marco más ancho */
           for (let y = 0; y < F2.h; y++) for (let x = 0; x < F2.w; x++) { const X = Math.round((x + 0.5 - F2.w / 2) / k + q.F.w / 2 - 0.5), Y = Math.round((y + 0.5 - F2.h / 2) / k + q.F.h / 2 - 0.5); if (X >= 0 && Y >= 0 && X < q.F.w && Y < q.F.h) S[y * F2.w + x] = q.T[Y * q.F.w + X]; } return S; })();
-        const S = mesaSilueta(F2, M, o, 0), bb = bbox(F2, S), Z = or(S, F2.rect(bb.x0 + 1.5, -0.5, bb.x1 - 1.5, len)); cont = K.solidMesh(K.maskSolid(F2, Z, 0, eC)); alto = -bb.y0;
+        const S = mesaSilueta(F2, M, o, 0), bb = bbox(F2, S), Z = or(S, F2.rect(bb.x0 + 1.5, -0.5, bb.x1 - 1.5, len)); cont = K.solidMesh(K.subtract(K.maskSolid(F2, Z, 0, eC), mBox(-F2.W, -F2.H, -1, bb.x0 + 1.4, 0, eC + 1), mBox(bb.x1 - 1.4, -F2.H, -1, F2.W, 0, eC + 1))); alto = -bb.y0;
         base = K.subtract(base, mBox(bb.x0 + 1.5 - h, yN - 0.01, HB - len - 0.4, bb.x1 - 1.5 + h, yN + eC + h, HB + 1)); }
       cache.set(it.n, { q, L, base: K.solidMesh(base), cont, yN, alto }); }
     const c = cache.get(it.n), [sx, sy] = mesaSitio(i, n, p.ancho, D); W = Math.max(W, c.L); A = Math.max(A, HB + c.alto); const et = n > 1 ? ' ' + it.n + idn(i) : '';
