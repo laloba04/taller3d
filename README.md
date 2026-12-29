@@ -45,7 +45,7 @@ Fotos en relieve que se ven al encender la luz.
 16 regalos a juego con dos nombres y una segunda línea. Los nombres, el estilo y los colores que eliges en uno pasan a los demás al abrirlos (mientras no recargues la página):
 
 - **Regalos:** corazón, llavero, corazón partido en dos llaveros, cartel de pie, letrero LOVE (con la palabra que quieras; `♥` es un corazón), cuatro marcos de foto, portavelas para velas LED, calendario con un corazón en vuestro día (11 idiomas), flor eterna, candado, caja de razones con tapa corredera, vales y cartel con QR.
-- **Estilo:** 30 estilos, 14 formas, 38 dibujos propios (o tu logo), 14 fondos y adornos de esquina, 3 líneas de borde y 16 juegos de colores. Todo se elige viendo su miniatura, y después del estilo puedes cambiar solo una cosa. En el corazón, los adornos de esquina sobresalen y la placa crece a su alrededor. La letra se ajusta sola a lo máximo que cabe en cada forma.
+- **Estilo:** 30 estilos, 16 formas, 38 dibujos propios (o tu logo), 14 fondos y adornos de esquina, 3 líneas de borde y 16 juegos de colores. Todo se elige viendo su miniatura, y después del estilo puedes cambiar solo una cosa. En el corazón y el llavero, los adornos de esquina sobresalen y la placa crece a su alrededor (en el llavero, sin tapar el agujero). La letra se ajusta sola a lo máximo que cabe en cada forma.
 - **Marcos de foto:** para 54 × 86 mm, 6 × 9, 9 × 13, 10 × 15 cm u otra medida. La foto va en una bandeja con cuatro patas que entran por detrás.
 - **Impresión:** con AMS, con una boquilla (un cambio de filamento, y la nota dice en qué capa) o en piezas sueltas, una placa por color, que se encajan en sus huecos. Los vales y el QR no salen en piezas sueltas.
 
