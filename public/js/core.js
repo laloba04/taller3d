@@ -16,6 +16,10 @@ const FONTS = [
   { id: 'lobster', name: 'Lobster', fam: 'Lobster', w: 400 },
   { id: 'dancing', name: 'Dancing Script', fam: 'Dancing Script', w: 700 },
   { id: 'vibes', name: 'Great Vibes (elegante)', fam: 'Great Vibes', w: 400 },
+  { id: 'courgette', name: 'Courgette (manuscrita gruesa)', fam: 'Courgette', w: 400 },
+  { id: 'dmserif', name: 'DM Serif (con remates)', fam: 'DM Serif Display', w: 400 },
+  { id: 'tinos', name: 'Tinos (clásica)', fam: 'Tinos', w: 700 },
+  { id: 'bagel', name: 'Bagel Fat One (gordita)', fam: 'Bagel Fat One', w: 400 },
   { id: 'fredoka', name: 'Fredoka (redonda)', fam: 'Fredoka', w: 700 },
   { id: 'baloo', name: 'Baloo 2', fam: 'Baloo 2', w: 800 },
   { id: 'luckiest', name: 'Luckiest Guy (cómic)', fam: 'Luckiest Guy', w: 400 },
@@ -583,6 +587,8 @@ function meshFromMasksOk(F, layer) {
   let m = meshFromMasks(F, layer); if (!m.idx.length || !MF || checkMesh(m).ok) return m;
   for (const fx of [q => close(F, q, 0.25), q => open(F, q, 0.25), q => close(F, q, 0.5), q => dilate(F, q, 0.15), q => erode(F, q, 0.15)]) {
     const m2 = meshFromMasks(F, { ...layer, mask: fx(layer.mask) }); if (m2.idx.length && checkMesh(m2).ok) return m2; }
+  /* último recurso: que la levante Manifold, que siempre cierra */
+  try { const m3 = solidMesh(maskSolid(F, layer.mask, layer.z0, layer.z1)); if (m3.idx.length && checkMesh(m3).ok) return m3; } catch (e) { }
   return m;
 }
 
