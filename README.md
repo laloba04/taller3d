@@ -6,7 +6,7 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 
 ## Qué incluye
 
-- **238 modelos** en 23 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, regalos de amor, chapas, para colorear y oficina.
+- **244 modelos** en 23 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, regalos de amor, chapas, para colorear y oficina.
 - **Vista previa 3D** que se actualiza mientras editas. El cálculo va en segundo plano (Web Worker), así que la página no se congela con los modelos pesados.
 - **Descarga en STL y 3MF**. El 3MF lleva cada color como una pieza separada, para imprimir multicolor (AMS/MMU) o hacer cambios de filamento. El STL une todas las piezas en un único sólido cerrado.
 - **Geometría 3D real con [Manifold](https://github.com/elalish/manifold)** (WebAssembly): uniones y restas de sólidos que siempre dan mallas válidas. El abrelatas, por ejemplo, es una sola pieza con la ranura restada en 3D.
@@ -52,12 +52,13 @@ Fotos en relieve que se ven al encender la luz.
 
 ## Regalos de amor
 
-Llaveros, juegos y cajas para regalar, con dos colores como mucho en cada pieza (basta un cambio de filamento por placa):
+Llaveros, juegos, cajas y tarjetas para regalar, con dos colores como mucho en cada pieza (basta un cambio de filamento por placa):
 
 - **De pareja, que encajan:** corazón puzle, piezas de puzle, dos chapas que forman un corazón y mejores amigos (círculo o corazón, con cara). El encaje se elige holgado, normal o apretado.
 - **Los demás:** corazones de píxeles, corazón facetado, corazones de caramelo (uno por línea, hasta 30), vuestra fecha y vuestra canción (QR con los botones del reproductor).
 - **Juegos:** cuatro clicadores (corazón, caramelo, una tecla por letra y «Yo ♥ tú»), que llevan dentro interruptores MX de teclado mecánico; corazón antiestrés, que se imprime de una pieza y se estira; y tres en raya, con el tablero como tapa de su caja.
 - **Cajas:** para anillo, llavero con anillo, sobre para tarjeta regalo y librito (las cuatro salen de una pieza, con la bisagra ya puesta); corazón con tapa, bombones con su bandeja, corazón que se abre en dos, caja de cerillas y caja de regalo con cintas y lazo, sin pegamento.
+- **Tarjetas y para casa:** tarjeta «te quiero más» que se despliega, una tarjeta por nombre para la clase, abrazo de bolsillo, pase picante en su estuche, cartelito plegable y platito para anillos.
 - **En los llaveros:** agujero en lengüeta, dentro o sin él, y se puede mover por el borde; texto grabado por detrás; 10 juegos de dos colores.
 
 ## Carteles de bebé
