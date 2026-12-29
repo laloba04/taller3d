@@ -151,7 +151,7 @@ function vals(m) { if (!state.values[m.id]) state.values[m.id] = defaults(m); re
 /* modelos de un mismo grupo (p. ej. San Valentín): lo que cambias en uno (nombres, estilo, colores…) pasa a los demás al abrirlos */
 const compartido = {};
 function apuntaGrupo(m, ks) { if (!m.grupo) return; const g = compartido[m.grupo] || (compartido[m.grupo] = {}), v = vals(m); for (const k of ks) if (m.comunes.includes(k) && k in v) g[k] = v[k]; }
-function traeGrupo(m) { const g = m.grupo && compartido[m.grupo]; if (!g) return; const v = vals(m); let cambia = false; for (const p of m.params) if (p.k in g && m.comunes.includes(p.k) && v[p.k] !== g[p.k]) { if (p.k === 'paleta') cambia = true; v[p.k] = g[p.k]; } if (cambia) delete state.colors[m.id]; }
+function traeGrupo(m) { const g = m.grupo && compartido[m.grupo]; if (!g) return; const v = vals(m); let cambia = false; for (const p of m.params) if (p.k in g && m.comunes.includes(p.k) && v[p.k] !== g[p.k] && !(p.opts && !(g[p.k] in p.opts))) { if (p.k === 'paleta') cambia = true; v[p.k] = g[p.k]; } if (cambia) delete state.colors[m.id]; }
 function numVal(p, v) { return p.type === 'num' ? +v : p.type === 'sel' && typeof p.def === 'number' ? +v : v; }
 const EMOJIS = ['❤️', '⭐', '🌸', '🐾', '🐶', '🐱', '🦜', '🐰', '🦄', '🦋', '🌈', '☀️', '🌙', '🍀', '🎄', '🎅', '⛄', '🎁', '🎂', '👑', '⚽', '🏀', '🎵', '💎'];
 function buildForm(m) {
@@ -159,7 +159,7 @@ function buildForm(m) {
   for (const p of m.params) {
     const box = el('div', { class: 'f' + (p.type === 'chk' ? ' chk' : ''), 'data-k': p.k });
     /* alCambiar: el parámetro puede cambiar otros (p. ej. un ajuste rellena tres campos); devuelve sus claves para actualizar los controles */
-    const set = (x) => { v[p.k] = numVal(p, x); const ks = p.alCambiar ? p.alCambiar(v) || [] : []; for (const k of ks) { if (k === '*colores') delete state.colors[m.id]; else syncField(m, k); } apuntaGrupo(m, [p.k, ...ks]); refreshVisibility(m); refreshLienzos(); schedule(); };
+    const set = (x) => { const antes = v[p.k]; v[p.k] = numVal(p, x); const ks = p.alCambiar ? p.alCambiar(v, antes) || [] : []; for (const k of ks) { if (k === '*colores') delete state.colors[m.id]; else syncField(m, k); } apuntaGrupo(m, [p.k, ...ks]); refreshVisibility(m); refreshLienzos(); schedule(); };
     if (p.type === 'text') { const i = el('input', { type: 'text', value: v[p.k] ?? '' }); i.addEventListener('input', () => set(i.value)); if (/^detras/.test(p.k)) i.addEventListener('focus', () => fit('atras')); box.append(el('label', {}, p.label), i);
       /* campos de icono/emoji: botonera con emojis para elegir sin teclado (en el campo de icono sustituye; en un texto se inserta donde está el cursor) */
       if (/icono|emoji/i.test(p.label + ' ' + p.k)) { const solo = p.k === 'icono', lista = p.k === 'iconos'; const bar = el('div', { class: 'emojis' });
@@ -194,7 +194,7 @@ function buildForm(m) {
 /* elegir con dibujos: una rejilla de botones en vez de una lista. Las miniaturas se pintan poco a poco y se guardan */
 const miniCache = new Map(), miniAbiertas = new Set(); let miniCola = [], miniTimer = 0;
 function pintaMinis() { miniTimer = 0; const t0 = performance.now(); while (miniCola.length && performance.now() - t0 < 24) { const f = miniCola.shift(); try { f(); } catch (e) { console.warn('miniatura', e); } } if (miniCola.length) miniTimer = setTimeout(pintaMinis, 16); }
-function marcaMini(b, x) { const g = b.querySelector('.mini'); if (!g) return; let nom = ''; g.querySelectorAll('button').forEach(q => { const on = q.dataset.v === String(x); q.classList.toggle('on', on); q.setAttribute('aria-pressed', on); if (on) nom = q.title; }); const e = b.querySelector('label em'); if (e) e.textContent = nom; enfoca(g); }
+function marcaMini(b, x) { const g = b.querySelector('.mini'); if (!g) return; let nom = ''; g.querySelectorAll('button').forEach(q => { const on = q.dataset.v === String(x); q.classList.toggle('on', on); q.setAttribute('aria-pressed', on); if (on) nom = q.title; }); const e = b.querySelector('label em'); if (e) e.textContent = nom; const pi = b.querySelector('.mini-p'); if (pi) { pi.textContent = pi.textos[x] || ''; pi.classList.toggle('hidden', !pi.textContent); } enfoca(g); }
 function elector(m, p, v, set) {
   const ops = p.type === 'font' ? K.FONTS.map(f => [f.id, f.name]) : Object.entries(p.opts), g = el('div', { class: 'mini m-' + p.mini, role: 'group', 'aria-label': p.label }), id = (m.grupo || m.id) + '|' + p.k; let grupo = '';
   for (const [k, nom] of ops) { if (p.grupos && p.grupos[k] !== grupo) { grupo = p.grupos[k]; g.append(el('div', { class: 'mini-g' }, grupo)); }
@@ -202,8 +202,9 @@ function elector(m, p, v, set) {
     if (p.mini === 'fuente') { const f = K.FONTS.find(q => q.id === k), s = el('span', {}, String((p.muestra && v[p.muestra]) || p.prueba).slice(0, 12)); s.style.fontFamily = `"${f.fam}"`; s.style.fontWeight = f.w; b.append(s); }
     else if (k === 'no') b.append(el('span', { class: 'mini-t' }, nom)); else if (k === 'propio') b.append(el('span', { class: 'mini-t' }, '⬆ Tu logo'));
     else { const im = el('img', { alt: nom }); b.append(im); const cl = [p.mini, k, p.mini === 'estilo' ? v.nombre1 + '&' + v.nombre2 : ''].join('|'); if (miniCache.has(cl)) im.src = miniCache.get(cl); else miniCola.push(() => { if (!im.isConnected) return; const u = CAT.mini(p.mini, k, v).toDataURL(); miniCache.set(cl, u); im.src = u; }); }
-    if (k !== 'no' && (p.mini === 'estilo' || p.mini === 'borde' || p.mini === 'forma' || p.mini === 'paleta')) b.append(el('small', {}, nom)); g.append(b); }
+    if (k !== 'no' && (p.mini === 'estilo' || p.mini === 'borde' || p.mini === 'forma' || p.mini === 'paleta' || p.mini === 'modo')) b.append(el('small', {}, nom)); g.append(b); }
   const lab = el('label', {}, p.label, el('em', {})), out = [lab, g]; if (ops.length > 9 || p.mini === 'estilo') { const mas = el('button', { type: 'button', class: 'ghost mini-mas' }), pon = () => { const ab = miniAbiertas.has(id); g.classList.toggle('plegado', !ab); enfoca(g); mas.textContent = ab ? 'Ver menos' : `Ver los ${ops.length}`; }; mas.addEventListener('click', () => { miniAbiertas.has(id) ? miniAbiertas.delete(id) : miniAbiertas.add(id); pon(); }); pon(); out.push(mas); }
+  if (p.pistas) { const pi = el('small', { class: 'pista mini-p hidden' }); pi.textos = p.pistas; out.push(pi); }
   setTimeout(() => marcaMini(g.closest('.f') || g, v[p.k])); if (!miniTimer) { const fs = p.mini === 'estilo' ? Object.keys(p.opts).flatMap(k => CAT.fuentesMini(k)) : ['pacifico']; miniTimer = 1; Promise.all([...new Set(fs)].map(f => K.loadFont(K.font(f)))).then(pintaMinis, pintaMinis); }
   return out;
 }

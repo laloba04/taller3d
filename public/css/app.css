@@ -76,6 +76,7 @@ button{font:inherit;cursor:pointer}
 .m-estilo,.m-paleta,.m-fuente{grid-template-columns:repeat(2,1fr)}.m-forma{grid-template-columns:repeat(3,1fr)}
 .m-estilo img{height:66px}.m-paleta img{height:26px}.m-fuente span{font-size:19px;line-height:1.35;white-space:nowrap;color:var(--ink)}.m-fuente button{min-height:40px}
 .mini.plegado{max-height:112px;overflow:hidden}.m-estilo.plegado{max-height:226px}.m-fuente.plegado{max-height:132px}.m-forma.plegado{max-height:132px}.m-paleta.plegado{max-height:118px}
+.m-modo{grid-template-columns:repeat(3,1fr)}.m-modo img{height:46px}.m-modo small{color:var(--ink);font-weight:600}
 .mini-mas{width:100%;margin-top:6px;font-size:12px;padding:6px}
 .muestras{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;padding:5px 0 8px}.muestras button{aspect-ratio:1;border-radius:50%;border:1px solid rgba(0,0,0,.2);padding:0;cursor:pointer}
 .primary{width:100%;margin-top:16px;padding:12px;border:none;border-radius:11px;background:var(--acc);color:#fff;font-weight:700;font-size:14px}
