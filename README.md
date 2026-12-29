@@ -6,7 +6,7 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 
 ## Qué incluye
 
-- **319 modelos** en 24 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, regalos de amor, recuerdos de pareja, chapas, para colorear y oficina.
+- **342 modelos** en 24 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, regalos de amor, recuerdos de pareja, chapas, para colorear y oficina.
 - **Vista previa 3D** que se actualiza mientras editas. El cálculo va en segundo plano (Web Worker), así que la página no se congela con los modelos pesados.
 - **Descarga en STL y 3MF**. El 3MF lleva cada color como una pieza separada, para imprimir multicolor (AMS/MMU) o hacer cambios de filamento. El STL une todas las piezas en un único sólido cerrado.
 - **Geometría 3D real con [Manifold](https://github.com/elalish/manifold)** (WebAssembly): uniones y restas de sólidos que siempre dan mallas válidas. El abrelatas, por ejemplo, es una sola pieza con la ranura restada en 3D.
@@ -63,7 +63,7 @@ Llaveros, juegos, cajas y tarjetas para regalar, con dos colores como mucho en c
 
 ## Recuerdos de pareja
 
-Piezas de pie, con su peana, para la estantería, marcos de foto, cajas, parejas de piezas que se juntan, esculturas y llaveros. Todo se imprime tumbado y encaja sin pegamento.
+Piezas de pie, con su peana, para la estantería, marcos de foto, cajas, parejas de piezas que se juntan, esculturas, siluetas, tarjetas y llaveros. Todo se imprime tumbado y encaja sin pegamento.
 
 - **Mensajes:** bocadillo, frase de un trazo, torre de palabras, neón, poste con flechas, corazón lleno de palabras, cartel de cine, definición, chat, palabras cruzadas, libro abierto, sello, corazón con cinta y cartel para la puerta.
 - **Fechas:** torre de cifras, reloj parado en el minuto exacto, la luna de aquella noche (la fase se calcula de verdad), kilómetro cero, templo con la fecha en romanos, brújula, línea del tiempo, anillos de árbol y arco de flores.
@@ -71,6 +71,8 @@ Piezas de pie, con su peana, para la estantería, marcos de foto, cajas, parejas
 - **Cajas:** redonda con una rosa de pétalos en la tapa, pequeños tesoros (de uno a seis huecos), sobre con lacre (cabe un C6), dos corazones y diamante tallado. Las tapas se centran solas y todo sale sin soportes.
 - **Juntos para siempre:** dos mitades, cisnes, gatos, día y noche (con la ciudad de cada uno), rey y reina de ajedrez, sujetalibros, posavasos que se enganchan, portavelas LED, casa con ganchos y llaveros, y platitos para los anillos.
 - **Esculturas:** torre retorcida, corazón de almohada, corazón tallado, dos corazones apoyados, el abrazo, corazones cruzados, corazón de cinta, corazón colgante, túnel, capas, infinito para dos, árbol, jarrón y piedras en equilibrio. Se montan clavando las piezas en su base; el corazón de almohada y el tallado van en dos mitades con pasadores.
+- **Siluetas:** manos cogidas, promesa de meñique, manos entrelazadas, primer beso, en brazos, baile de boda, abrazo en un corazón, luz de luna, perfiles, abrazo infinito, la pregunta, juntos, paseo, corazón con nombres, iniciales, una palabra, tú y yo, aniversario y **tu propio dibujo** (SVG, PNG o JPG). Se imprimen tumbadas, de una pieza, y entran en la ranura de su peana. El grosor de la línea se ajusta.
+- **Tarjetas:** romántica, pintada con ceras, carta de amor y corazón con nombres. Con los textos en relieve, a ras (AMS) o grabados.
 - **Llaveros:** sol y luna, yin y yang, infinito, latido, letra y corazón, nuestro sitio, entrada, chapa de identidad, vinilo, casete, sobre, flecha de Cupido, aguacates, cartas, café y dos corazones.
 - La peana llega siempre bajo el centro de peso, y si un dibujo tiene trozos sueltos se unen solos.
 
