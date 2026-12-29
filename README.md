@@ -6,7 +6,7 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 
 ## Qué incluye
 
-- **214 modelos** en 22 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, chapas, para colorear y oficina.
+- **223 modelos** en 23 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, regalos de amor, chapas, para colorear y oficina.
 - **Vista previa 3D** que se actualiza mientras editas. El cálculo va en segundo plano (Web Worker), así que la página no se congela con los modelos pesados.
 - **Descarga en STL y 3MF**. El 3MF lleva cada color como una pieza separada, para imprimir multicolor (AMS/MMU) o hacer cambios de filamento. El STL une todas las piezas en un único sólido cerrado.
 - **Geometría 3D real con [Manifold](https://github.com/elalish/manifold)** (WebAssembly): uniones y restas de sólidos que siempre dan mallas válidas. El abrelatas, por ejemplo, es una sola pieza con la ranura restada en 3D.
@@ -49,6 +49,14 @@ Fotos en relieve que se ven al encender la luz.
 - **Marcos de foto:** para 54 × 86 mm, 6 × 9, 9 × 13, 10 × 15 cm u otra medida. La foto va en una bandeja con cuatro patas que entran por detrás.
 - **Tamaño:** un control en % agranda o encoge todo a la vez, y cada medida se puede ajustar aparte en mm. Los marcos van en mm: se elige la foto y, si quieres, un marco más ancho o más alto.
 - **Impresión:** con AMS, con una boquilla (un cambio de filamento, y la nota dice en qué capa) o en piezas sueltas, una placa por color, que se encajan en sus huecos (con holgura y profundidad ajustables). El QR no sale en piezas sueltas. En el proyecto de Bambu, lo de varios colores va junto en una placa y lo de un solo color (base, bandejas, caja) en otra.
+
+## Regalos de amor
+
+Llaveros para regalar, con dos colores como mucho en cada pieza (basta un cambio de filamento por placa):
+
+- **De pareja, que encajan:** corazón puzle, piezas de puzle, dos chapas que forman un corazón y mejores amigos (círculo o corazón, con cara). El encaje se elige holgado, normal o apretado.
+- **Los demás:** corazones de píxeles, corazón facetado, corazones de caramelo (uno por línea, hasta 30), vuestra fecha y vuestra canción (QR con los botones del reproductor).
+- **En todos:** agujero en lengüeta, dentro o sin él, y se puede mover por el borde; texto grabado por detrás; 10 juegos de dos colores.
 
 ## Carteles de bebé
 
