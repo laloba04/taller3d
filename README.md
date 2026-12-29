@@ -6,7 +6,7 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 
 ## Qué incluye
 
-- **209 modelos** en 21 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, chapas, para colorear y oficina.
+- **214 modelos** en 22 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, chapas, para colorear y oficina.
 - **Vista previa 3D** que se actualiza mientras editas. El cálculo va en segundo plano (Web Worker), así que la página no se congela con los modelos pesados.
 - **Descarga en STL y 3MF**. El 3MF lleva cada color como una pieza separada, para imprimir multicolor (AMS/MMU) o hacer cambios de filamento. El STL une todas las piezas en un único sólido cerrado.
 - **Geometría 3D real con [Manifold](https://github.com/elalish/manifold)** (WebAssembly): uniones y restas de sólidos que siempre dan mallas válidas. El abrelatas, por ejemplo, es una sola pieza con la ranura restada en 3D.
@@ -49,6 +49,16 @@ Fotos en relieve que se ven al encender la luz.
 - **Marcos de foto:** para 54 × 86 mm, 6 × 9, 9 × 13, 10 × 15 cm u otra medida. La foto va en una bandeja con cuatro patas que entran por detrás.
 - **Tamaño:** un control en % agranda o encoge todo a la vez, y cada medida se puede ajustar aparte en mm. Los marcos van en mm: se elige la foto y, si quieres, un marco más ancho o más alto.
 - **Impresión:** con AMS, con una boquilla (un cambio de filamento, y la nota dice en qué capa) o en piezas sueltas, una placa por color, que se encajan en sus huecos (con holgura y profundidad ajustables). El QR no sale en piezas sueltas. En el proyecto de Bambu, lo de varios colores va junto en una placa y lo de un solo color (base, bandejas, caja) en otra.
+
+## Carteles de bebé
+
+Cinco carteles con el mismo editor: nacimiento (fecha, hora, peso y talla), cumpleaños, habitación, mes a mes y bautizo. El nombre, el estilo y las medidas pasan de uno a otro al abrirlos:
+
+- **Estilos:** 28 con dibujos propios, en cuatro grupos: carteles (nubes, arcoíris, flores, espacio, mar, bosque, tren…), animales (osito, conejo, león, elefante, zorro, panda y dinosaurio), inicial grande con el nombre cruzado (en cumpleaños y mes a mes, la inicial es el número) y con forma (luna, globo, corazón, body y marco de foto). Cada uno trae su letra y sus colores, y hay 8 juegos de colores más.
+- **Textos:** se colocan solos, tan grandes como quepan. Lo que dejas vacío no sale, y los datos pueden llevar un icono pequeño.
+- **Dónde va:** de pie con su base, plano para la pared o colgado con dos argollas.
+- **Medidas:** se pide el lado más largo (de 80 a 230 mm) y el resto sale en proporción.
+- **Impresión:** con AMS, con un cambio de filamento o en piezas sueltas. Casi todos los estilos llevan 5 o 6 colores: con un solo AMS, pon el mismo color en dos sitios.
 
 ## Adornos con nombre
 
