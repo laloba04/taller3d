@@ -157,7 +157,7 @@ const EMOJIS = ['❤️', '⭐', '🌸', '🐾', '🐶', '🐱', '🦜', '🐰',
 function buildForm(m) {
   const f = $('#params'); f.innerHTML = ''; lienzos.clear(); const v = vals(m);
   for (const p of m.params) {
-    const box = el('div', { class: 'f' + (p.type === 'chk' ? ' chk' : '') + (p.medio ? ' medio' : ''), 'data-k': p.k });
+    const box = el('div', { class: 'f' + (p.type === 'chk' ? ' chk' : ''), 'data-k': p.k });
     /* alCambiar: el parámetro puede cambiar otros (p. ej. un ajuste rellena tres campos); devuelve sus claves para actualizar los controles */
     const set = (x) => { v[p.k] = numVal(p, x); const ks = p.alCambiar ? p.alCambiar(v) || [] : []; for (const k of ks) { if (k === '*colores') delete state.colors[m.id]; else syncField(m, k); } apuntaGrupo(m, [p.k, ...ks]); refreshVisibility(m); refreshLienzos(); schedule(); };
     if (p.type === 'text') { const i = el('input', { type: 'text', value: v[p.k] ?? '' }); i.addEventListener('input', () => set(i.value)); if (/^detras/.test(p.k)) i.addEventListener('focus', () => fit('atras')); box.append(el('label', {}, p.label), i);
@@ -189,7 +189,7 @@ function buildForm(m) {
     }
     f.append(box);
   }
-  refreshVisibility(m); pintaMedidas(m); histo(m); apunta(m); montaPestanas(m);
+  refreshVisibility(m); pintaMedidas(m); histo(m); apunta(m);
 }
 /* elegir con dibujos: una rejilla de botones en vez de una lista. Las miniaturas se pintan poco a poco y se guardan */
 const miniCache = new Map(), miniAbiertas = new Set(); let miniCola = [], miniTimer = 0;
@@ -199,28 +199,14 @@ function elector(m, p, v, set) {
   const ops = p.type === 'font' ? K.FONTS.map(f => [f.id, f.name]) : Object.entries(p.opts), g = el('div', { class: 'mini m-' + p.mini, role: 'group', 'aria-label': p.label }), id = (m.grupo || m.id) + '|' + p.k; let grupo = '';
   for (const [k, nom] of ops) { if (p.grupos && p.grupos[k] !== grupo) { grupo = p.grupos[k]; g.append(el('div', { class: 'mini-g' }, grupo)); }
     const b = el('button', { type: 'button', title: nom, 'data-v': k }); b.addEventListener('click', () => { set(k); marcaMini(b.closest('.f'), k); });
-    if (p.mini === 'seg') b.append(nom); else if (p.mini === 'fuente') { const f = K.FONTS.find(q => q.id === k), s = el('span', {}, String((p.muestra && v[p.muestra]) || p.prueba).slice(0, 12)); s.style.fontFamily = `"${f.fam}"`; s.style.fontWeight = f.w; b.append(s); }
+    if (p.mini === 'fuente') { const f = K.FONTS.find(q => q.id === k), s = el('span', {}, String((p.muestra && v[p.muestra]) || p.prueba).slice(0, 12)); s.style.fontFamily = `"${f.fam}"`; s.style.fontWeight = f.w; b.append(s); }
     else if (k === 'no') b.append(el('span', { class: 'mini-t' }, nom)); else if (k === 'propio') b.append(el('span', { class: 'mini-t' }, '⬆ Tu logo'));
     else { const im = el('img', { alt: nom }); b.append(im); const cl = [p.mini, k, p.mini === 'estilo' ? v.nombre1 + '&' + v.nombre2 : ''].join('|'); if (miniCache.has(cl)) im.src = miniCache.get(cl); else miniCola.push(() => { if (!im.isConnected) return; const u = CAT.mini(p.mini, k, v).toDataURL(); miniCache.set(cl, u); im.src = u; }); }
     if (k !== 'no' && (p.mini === 'estilo' || p.mini === 'borde' || p.mini === 'forma' || p.mini === 'paleta')) b.append(el('small', {}, nom)); g.append(b); }
-  const lab = el('label', {}, p.label, p.mini === 'seg' ? '' : el('em', {})), out = [lab, g]; if (ops.length > 12 && !p.todo) { const mas = el('button', { type: 'button', class: 'ghost mini-mas' }), pon = () => { const ab = miniAbiertas.has(id); g.classList.toggle('plegado', !ab); enfoca(g); mas.textContent = ab ? 'Ver menos' : `Ver los ${ops.length}`; }; mas.addEventListener('click', () => { miniAbiertas.has(id) ? miniAbiertas.delete(id) : miniAbiertas.add(id); pon(); }); pon(); out.push(mas); }
+  const lab = el('label', {}, p.label, el('em', {})), out = [lab, g]; if (ops.length > 9 || p.mini === 'estilo') { const mas = el('button', { type: 'button', class: 'ghost mini-mas' }), pon = () => { const ab = miniAbiertas.has(id); g.classList.toggle('plegado', !ab); enfoca(g); mas.textContent = ab ? 'Ver menos' : `Ver los ${ops.length}`; }; mas.addEventListener('click', () => { miniAbiertas.has(id) ? miniAbiertas.delete(id) : miniAbiertas.add(id); pon(); }); pon(); out.push(mas); }
   setTimeout(() => marcaMini(g.closest('.f') || g, v[p.k])); if (!miniTimer) { const fs = p.mini === 'estilo' ? Object.keys(p.opts).flatMap(k => CAT.fuentesMini(k)) : ['pacifico']; miniTimer = 1; Promise.all([...new Set(fs)].map(f => K.loadFont(K.font(f)))).then(pintaMinis, pintaMinis); }
   return out;
 }
-/* modelos con muchos controles: repartidos en pestañas, con la pieza y el botón de descargar siempre a la vista. m.pestana(clave) dice en cuál va cada uno */
-const PESTANAS = { regalo: ['🎁', 'Regalo'], estilo: ['✨', 'Estilo'], dibujo: ['🌹', 'Dibujo'], letras: ['Aa', 'Letras'], color: ['🎨', 'Colores'], medidas: ['📏', 'Medidas'] }; const pestanaDe = {};
-function montaPestanas(m) {
-  const nav = $('#pestanas'), ed = $('#view-editor'), con = !!m.pestana, tira = $('#regalos'); ed.classList.toggle('con-pestanas', con); document.body.classList.toggle('editor-pestanas', con); luces(con); nav.classList.toggle('hidden', !con); tira.classList.toggle('hidden', !con); nav.innerHTML = ''; $('#btn-dl').textContent = con ? 'Descargar' : 'Descargar STL + 3MF (.zip)'; $('#btn-dl').title = 'STL + 3MF, en un .zip';
-  const cajas = [...$('#params').children]; if (!con) { for (const b of [...cajas, $('#medidas'), $('#p-capas'), $('#m-note'), $('#dl-impresora')]) b.classList.remove('fuera'); return; }
-  const de = b => m.pestana(b.dataset.k), hay = Object.keys(PESTANAS).filter(t => t === 'color' || cajas.some(b => de(b) === t)); let act = pestanaDe[m.grupo]; if (!hay.includes(act)) act = hay[0];
-  const pon = t => { pestanaDe[m.grupo] = t; nav.querySelectorAll('button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }); for (const b of cajas) b.classList.toggle('fuera', de(b) !== t); tira.classList.toggle('fuera', t !== 'regalo'); $('#medidas').classList.toggle('fuera', t !== 'medidas'); $('#p-capas').classList.toggle('fuera', t !== 'color'); $('#m-note').classList.toggle('fuera', t !== 'regalo' && t !== 'medidas'); $('#dl-impresora').classList.toggle('fuera', t !== 'medidas'); $('#params').querySelectorAll('.mini.plegado').forEach(enfoca); };
-  for (const t of hay) { const b = el('button', { type: 'button', role: 'tab', 'data-t': t }, el('b', {}, PESTANAS[t][0]), el('span', {}, PESTANAS[t][1])); b.addEventListener('click', () => { pon(t); $('#p-cuerpo').scrollTop = 0; if (innerWidth <= 860) { const y = $('#p-cuerpo').getBoundingClientRect().top + scrollY - $('.stage').offsetHeight - nav.offsetHeight; if (scrollY > y) scrollTo(0, y); } }); nav.append(b); }
-  /* tira para saltar de un regalo a otro sin perder nombres ni estilo */
-  if (tira.dataset.g !== m.grupo) { tira.dataset.g = m.grupo; tira.innerHTML = ''; for (const id of CATEGORIES.find(c => c.models.includes(m.id)).models) tira.append(el('a', { href: '#m-' + id, title: MODELS[id].name, 'data-id': id }, el('div', { class: 'thumb', 'data-model': id }, '…'), el('span', {}, MODELS[id].corto || MODELS[id].name))); }
-  tira.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.id === m.id)); pon(act);
-  const on = tira.querySelector('.on'); if (on) requestAnimationFrame(() => { tira.scrollLeft = on.offsetLeft - tira.offsetLeft - 60; });
-}
-/* en una rejilla plegada, que se vea lo elegido */
 function enfoca(g) { const on = g.querySelector('button.on'); if (on && g.classList.contains('plegado')) g.scrollTop = Math.max(0, on.offsetTop - g.offsetTop - 4); }
 function syncField(m, k) { const p = m.params.find(q => q.k === k), b = $('#params').querySelector(`[data-k="${k}"]`); if (!p || !b) return; const x = vals(m)[k];
   b.querySelectorAll('select, input[type=range], input[type=number], input[type=text]').forEach(i => { i.value = String(x); }); b.querySelectorAll('textarea, input[type=date]').forEach(i => { i.value = String(x ?? ''); }); b.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = !!x; }); marcaMini(b, x); }
@@ -434,7 +420,7 @@ async function regenerate() {
       if (!res.parts.length) showErr('Con estos valores no sale ninguna pieza. Revisa el texto o la imagen.');
     }
   } catch (e) { console.error(e); if (state.model === m && !again) showErr('No se ha podido generar: ' + (e.message || e)); }
-  finally { running = false; if (again) regenerate(); else { $('#busy').classList.add('hidden'); if (m.pestana && !thumbBusy && $('#regalos .thumb:not(:has(canvas))')) queueThumbs($('#regalos')); } }
+  finally { running = false; if (again) regenerate(); else $('#busy').classList.add('hidden'); }
 }
 function showErr(t) { $('#err').textContent = t; $('#err').classList.remove('hidden'); }
 function hideErr() { $('#err').classList.add('hidden'); }
@@ -470,7 +456,7 @@ function initViewer() {
   const box = $('#viewer'); renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(2, window.devicePixelRatio)); box.append(renderer.domElement);
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(35, 1, 1, 5000); camera.up.set(0, 0, 1);
   const he = new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.75); scene.add(he); const d1 = new THREE.DirectionalLight(0xffffff, 0.75); d1.position.set(80, -120, 200); scene.add(d1); const d2 = new THREE.DirectionalLight(0xffffff, 0.3); d2.position.set(-150, 100, 80); scene.add(d2); const d3 = new THREE.DirectionalLight(0xffffff, 0.55); d3.position.set(40, 60, -200); scene.add(d3); const d4 = new THREE.DirectionalLight(0xffffff, 0); d4.position.set(30, -200, 50); scene.add(d4);
-  /* en los regalos con pestañas, luz neutra de frente: los colores se ven como son también en las piezas de pie */
+  /* en los regalos de San Valentín, luz neutra de frente: los colores se ven como son también en las piezas de pie */
   luces = con => { he.groundColor.set(con ? 0xe2e0de : 0x8899aa); he.intensity = con ? 0.52 : 0.75; d1.intensity = con ? 0.36 : 0.75; d4.intensity = con ? 0.22 : 0; };
   grid = new THREE.GridHelper(400, 40, 0xb8c2c8, 0xcfd6da); grid.rotation.x = Math.PI / 2; scene.add(grid);
   group = new THREE.Group(); scene.add(group);
@@ -545,10 +531,10 @@ function fit(top) {
     const f = state.result && state.result.frente; if (f === 'arriba') return fit(true);
     const redonda = typeof f === 'number', b = new THREE.Box3().setFromObject(redonda ? meshes[0] : group), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), a = redonda ? f : -Math.PI / 2;
     const d = Math.max(s.z, redonda ? s.x : s.x / Math.max(0.5, camera.aspect), 20) / Math.tan(camera.fov * Math.PI / 360) * 0.7 + s.y / 2; camera.position.set(c.x + d * Math.cos(a), c.y + d * Math.sin(a), c.z + d * 0.04); controls.target.copy(c); camera.near = d / 100; camera.far = d * 20; camera.updateProjectionMatrix(); controls.update(); return; }
-  const bb = new THREE.Box3().setFromObject(group); if (bb.isEmpty()) return; const c = bb.getCenter(new THREE.Vector3()); const s = bb.getSize(new THREE.Vector3()); const pie = state.model && state.model.pestana && state.montada && !(state.result && state.result.tumbado), r = pie ? Math.max(s.z * 1.12, s.x * 1.06 / Math.min(1.5, camera.aspect), s.y * 0.8, 20) : Math.max(s.x, s.y, s.z * 1.5, 20) * (refs ? Math.max(1.4, Math.min(1.9, 1.5 / camera.aspect)) : 1);   /* con el lápiz o la pajita puestos, un poco más lejos */
+  const bb = new THREE.Box3().setFromObject(group); if (bb.isEmpty()) return; const c = bb.getCenter(new THREE.Vector3()); const s = bb.getSize(new THREE.Vector3()); const pie = state.model && state.model.muestras && state.montada && !(state.result && state.result.tumbado), plano = !pie && !refs && !!(state.model && state.model.muestras && state.result && state.result.tumbado), r = plano ? Math.max(s.x * 0.84 / camera.aspect, s.y * 0.95, 14) : pie ? Math.max(s.z * 1.12, s.x * 1.06 / Math.min(1.5, camera.aspect), s.y * 0.8, 20) : Math.max(s.x, s.y, s.z * 1.5, 20) * (refs ? Math.max(1.4, Math.min(1.9, 1.5 / camera.aspect)) : 1);   /* con el lápiz o la pajita puestos, un poco más lejos */
   const dist = r / Math.tan(camera.fov * Math.PI / 360) * 0.75;
   /* 'atras': desde abajo, como si se le diera la vuelta a la pieza (el texto de atrás se lee al derecho) */
-  if (top === 'atras') camera.position.set(c.x, c.y + 0.001, c.z - dist); else if (top) camera.position.set(c.x, c.y - 0.001, c.z + dist); else if (pie) camera.position.set(c.x + dist * 0.3, c.y - dist * 0.98, c.z + dist * 0.34); else if (state.result && state.result.tumbado) camera.position.set(c.x + dist * 0.12, c.y - dist * 0.42, c.z + dist * 0.95); else camera.position.set(c.x + dist * 0.35, c.y - dist * 0.75, c.z + dist * 0.6);
+  if (top === 'atras') camera.position.set(c.x, c.y + 0.001, c.z - dist); else if (top) camera.position.set(c.x, c.y - 0.001, c.z + dist); else if (pie) camera.position.set(c.x + dist * 0.3, c.y - dist * 0.98, c.z + dist * 0.34); else if (state.result && state.result.tumbado) camera.position.set(c.x, c.y - dist * 0.42, c.z + dist * 0.95); else camera.position.set(c.x + dist * 0.35, c.y - dist * 0.75, c.z + dist * 0.6);
   controls.target.copy(c); camera.near = dist / 100; camera.far = dist * 20; camera.updateProjectionMatrix(); controls.update();
 }
 function openModel(id) {
@@ -556,7 +542,7 @@ function openModel(id) {
   const c = state.cat && state.cat.models.includes(id) ? state.cat : CATEGORIES.find(c => c.models.includes(id));
   crumbs([{ label: 'Inicio', href: '#inicio' }, { label: c.name, href: '#' + c.id }, { label: m.name }]);
   $('#m-title').textContent = m.name; $('#m-desc').textContent = m.desc; $('#dl-msg').textContent = ''; $('#m-fallo').href = '#mejoras-' + id;
-  thumbQ = []; initViewer(); if (!raf) loop(); state.refit = true; resize(); traeGrupo(m); buildForm(m); regenerate();
+  thumbQ = []; initViewer(); luces(!!m.muestras); if (!raf) loop(); state.refit = true; resize(); traeGrupo(m); buildForm(m); regenerate();
 }
 
 /* ---------- miniaturas (vista superior, baja resolución) ---------- */
