@@ -187,6 +187,7 @@ function buildForm(m) {
       const reset = el('button', { type: 'button', class: 'ghost' }, 'Ejemplo'); reset.addEventListener('click', () => { v[p.k] = demo(p.demo); draw(); schedule(); });
       box.append(el('label', {}, p.label, el('em', {}, p.hint || 'PNG transparente o dibujo negro')), el('div', { class: 'img' }, cv, el('label', { class: 'btn' }, 'Subir imagen', inp), reset));
     }
+    if (p.pista) box.append(el('small', { class: 'pista' }, p.pista));
     f.append(box);
   }
   refreshVisibility(m); pintaMedidas(m); histo(m); apunta(m);
