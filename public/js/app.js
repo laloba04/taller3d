@@ -170,6 +170,7 @@ function buildForm(m) {
         box.append(bar, el('small', { class: 'pista' }, 'También puedes escribir cualquier emoji: Windows + . (punto) en Windows, Ctrl + Cmd + Espacio en Mac.')); } }
     else if (p.type === 'fecha') { const i = el('input', { type: 'date', value: v[p.k] ?? '' }); i.addEventListener('change', () => { if (i.value) set(i.value); }); box.append(el('label', {}, p.label), i); }
     else if (p.type === 'area') { const i = el('textarea', {}); i.value = v[p.k] ?? ''; i.addEventListener('input', () => set(i.value)); box.append(el('label', {}, p.label), i); }
+    else if (p.mini) box.append(...elector(m, p, v, set));
     else if (p.type === 'font') { const s = el('select', {}); for (const fo of K.FONTS) { const o = el('option', { value: fo.id }, fo.name); o.style.fontFamily = `"${fo.fam}"`; s.append(o); } s.value = v[p.k]; s.addEventListener('change', () => set(s.value)); box.append(el('label', {}, p.label), s); }
     else if (p.type === 'sel') { const s = el('select', {}); for (const [k, l] of Object.entries(p.opts)) s.append(el('option', { value: k }, l)); s.value = String(v[p.k]); s.addEventListener('change', () => set(s.value)); box.append(el('label', {}, p.label), s); }
     else if (p.type === 'chk') { const i = el('input', { type: 'checkbox' }); i.checked = !!v[p.k]; i.addEventListener('change', () => set(i.checked)); box.append(el('label', {}, i, p.label)); }
@@ -190,8 +191,24 @@ function buildForm(m) {
   }
   refreshVisibility(m); pintaMedidas(m); histo(m); apunta(m);
 }
+/* elegir con dibujos: una rejilla de botones en vez de una lista. Las miniaturas se pintan poco a poco y se guardan */
+const miniCache = new Map(), miniAbiertas = new Set(); let miniCola = [], miniTimer = 0;
+function pintaMinis() { miniTimer = 0; const t0 = performance.now(); while (miniCola.length && performance.now() - t0 < 24) { const f = miniCola.shift(); try { f(); } catch (e) { console.warn('miniatura', e); } } if (miniCola.length) miniTimer = setTimeout(pintaMinis, 16); }
+function marcaMini(b, x) { const g = b.querySelector('.mini'); if (!g) return; let nom = ''; g.querySelectorAll('button').forEach(q => { const on = q.dataset.v === String(x); q.classList.toggle('on', on); q.setAttribute('aria-pressed', on); if (on) nom = q.title; }); const e = b.querySelector('label em'); if (e) e.textContent = nom; }
+function elector(m, p, v, set) {
+  const ops = p.type === 'font' ? K.FONTS.map(f => [f.id, f.name]) : Object.entries(p.opts), g = el('div', { class: 'mini m-' + p.mini, role: 'group', 'aria-label': p.label }), id = (m.grupo || m.id) + '|' + p.k; let grupo = '';
+  for (const [k, nom] of ops) { if (p.grupos && p.grupos[k] !== grupo) { grupo = p.grupos[k]; g.append(el('div', { class: 'mini-g' }, grupo)); }
+    const b = el('button', { type: 'button', title: nom, 'data-v': k }); b.addEventListener('click', () => { set(k); marcaMini(b.closest('.f'), k); });
+    if (p.mini === 'fuente') { const f = K.FONTS.find(q => q.id === k), s = el('span', {}, String((p.muestra && v[p.muestra]) || p.prueba).slice(0, 12)); s.style.fontFamily = `"${f.fam}"`; s.style.fontWeight = f.w; b.append(s); }
+    else if (k === 'no') b.append(el('span', { class: 'mini-t' }, nom)); else if (k === 'propio') b.append(el('span', { class: 'mini-t' }, '⬆ Tu logo'));
+    else { const im = el('img', { alt: nom }); b.append(im); const cl = [p.mini, k, p.mini === 'estilo' ? v.nombre1 + '&' + v.nombre2 : ''].join('|'); if (miniCache.has(cl)) im.src = miniCache.get(cl); else miniCola.push(() => { if (!im.isConnected) return; const u = CAT.mini(p.mini, k, v).toDataURL(); miniCache.set(cl, u); im.src = u; }); }
+    if (k !== 'no' && (p.mini === 'estilo' || p.mini === 'borde' || p.mini === 'forma' || p.mini === 'paleta')) b.append(el('small', {}, nom)); g.append(b); }
+  const lab = el('label', {}, p.label, el('em', {})), out = [lab, g]; if (ops.length > 9 || p.mini === 'estilo') { const mas = el('button', { type: 'button', class: 'ghost mini-mas' }), pon = () => { const ab = miniAbiertas.has(id); g.classList.toggle('plegado', !ab); mas.textContent = ab ? 'Ver menos' : `Ver los ${ops.length}`; }; mas.addEventListener('click', () => { miniAbiertas.has(id) ? miniAbiertas.delete(id) : miniAbiertas.add(id); pon(); }); pon(); out.push(mas); }
+  setTimeout(() => marcaMini(g.closest('.f') || g, v[p.k])); if (!miniTimer) { const fs = p.mini === 'estilo' ? Object.keys(p.opts).flatMap(k => CAT.fuentesMini(k)) : ['pacifico']; miniTimer = 1; Promise.all([...new Set(fs)].map(f => K.loadFont(K.font(f)))).then(pintaMinis, pintaMinis); }
+  return out;
+}
 function syncField(m, k) { const p = m.params.find(q => q.k === k), b = $('#params').querySelector(`[data-k="${k}"]`); if (!p || !b) return; const x = vals(m)[k];
-  b.querySelectorAll('select, input[type=range], input[type=number], input[type=text]').forEach(i => { i.value = String(x); }); b.querySelectorAll('textarea, input[type=date]').forEach(i => { i.value = String(x ?? ''); }); b.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = !!x; }); }
+  b.querySelectorAll('select, input[type=range], input[type=number], input[type=text]').forEach(i => { i.value = String(x); }); b.querySelectorAll('textarea, input[type=date]').forEach(i => { i.value = String(x ?? ''); }); b.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = !!x; }); marcaMini(b, x); }
 const lienzos = new Set(); function refreshLienzos() { for (const f of lienzos) f(); }
 function refreshVisibility(m) { const v = vals(m); for (const p of m.params) { if (!p.show) continue; const b = $('#params').querySelector(`[data-k="${p.k}"]`); if (b) b.classList.toggle('hidden', !p.show(v)); } }
 
@@ -406,13 +423,16 @@ async function regenerate() {
 }
 function showErr(t) { $('#err').textContent = t; $('#err').classList.remove('hidden'); }
 function hideErr() { $('#err').classList.add('hidden'); }
+const MUESTRAS = [['#ffffff', 'Blanco'], ['#1d1e23', 'Negro'], ['#3a8fe8', 'Azul'], ['#1f3a7a', 'Azul marino'], ['#d8262f', 'Rojo'], ['#f27a2a', 'Naranja'], ['#f5c52b', 'Amarillo'], ['#2fa36b', 'Verde'], ['#ef6f9c', 'Rosa'], ['#8c9096', 'Gris'], ['#8e1b34', 'Granate'], ['#a5d8df', 'Celeste']];
 function renderLayers(parts) {
   const box = $('#layers'); box.innerHTML = ''; const cols = state.colors[state.model.id];
   /* las piezas repetidas (p. ej. 20 placas de nombre) comparten un solo color: 'de' dice de qué son */
   const vistos = new Set();
   parts.forEach(p => { const de = p.de || p.name; if (p.de) { if (vistos.has(de)) return; vistos.add(de); }
     const c = el('input', { type: 'color', value: p.color }); c.addEventListener('input', () => { cols[de] = c.value; parts.forEach((q, j) => { if (q === p || (p.de && q.de === de)) { q.color = c.value; meshes[j] && meshes[j].material.color.set(c.value); } }); });
-    box.append(el('div', { class: 'layer' }, c, el('span', {}, de), el('small', {}, p.z1 !== undefined ? `${p.z0.toFixed(1)}–${p.z1.toFixed(1)} mm` : ''))); });
+    box.append(el('div', { class: 'layer' }, c, el('span', {}, de), el('small', {}, p.z1 !== undefined ? `${p.z0.toFixed(1)}–${p.z1.toFixed(1)} mm` : '')));
+    if (state.model.muestras) { const f = el('div', { class: 'muestras' }); for (const [h, n] of MUESTRAS) { const b = el('button', { type: 'button', title: n }); b.style.background = h; b.addEventListener('click', () => { c.value = h; c.dispatchEvent(new Event('input')); }); f.append(b); } box.append(f); } });
+  if (state.model.muestras) box.append(el('p', { class: 'muted small' }, 'El mismo color en dos sitios = un filamento menos.'));
 }
 async function download() {
   const r = state.result, m = state.model; if (!r || !r.parts.length) return; const btn = $('#btn-dl'); btn.disabled = true; $('#dl-msg').textContent = 'Preparando archivos…';
