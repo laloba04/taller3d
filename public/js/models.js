@@ -2436,7 +2436,7 @@ function amoFondoFijo(F, Lz, A0, k, W, H, col, corazon, o = {}) {
   if (o.evita) { const [hx, hy, hr] = o.evita; for (let i = sit.length; i--;) { const { x, y, sx, sy, t } = sit[i], u = (hx - x) * -sx, v = (hy - y) * -sy, d = Math.min(Math.hypot(u - Math.max(0, Math.min(0.9 * t, u)), v), Math.hypot(u, v - Math.max(0, Math.min(0.9 * t, v)))); if (d < 0.28 * t + hr + 1.5) sit.splice(i, 1); } }
   const pon = (d, dx, dy, tt, g = 0) => amoPinta(F, Lz, d, sit.map(s => ({ x: s.x - s.sx * dx * s.t, y: s.y - s.sy * dy * s.t, t: tt * s.t, g: g * s.sx * s.sy, esp: s.sx < 0 })), col);
   const ec = (dx, dy, tt, a, como) => amoPinta(F, Lz, 'corazon', sit.map(s => ({ x: s.x - s.sx * dx * s.t, y: s.y - s.sy * dy * s.t, t: tt * s.t, g: a * s.sx * s.sy })), col, como);
-  if (k === 'esq-corazones') { ec(0.6, -0.1, 0.36, -0.35, { a: 's' }); ec(-0.12, 0.62, 0.36, 0.45, { a: 's' }); ec(0, 0, 0.72, 0.3); ec(0.98, -0.02, 0.22, 0.25); ec(0.02, 0.98, 0.22, -0.3); if (!o.sobre) ec(0.52, 0.42, 0.2, 0.1); }
+  if (k === 'esq-corazones') { ec(0.6, -0.1, 0.36, -0.35, { a: 's' }); ec(-0.12, 0.62, 0.36, 0.45, { a: 's' }); ec(0, 0, 0.72, 0.3); ec(0.98, -0.02, 0.22, 0.25); ec(0.02, 0.98, 0.22, -0.3); if (!o.sobre || o.esc) ec(0.52, 0.42, 0.2, 0.1); }
   else if (k === 'esq-rosas') { pon('rama', 0.46, -0.12, 0.62, 1.45); pon('rama', -0.1, 0.5, 0.56, 3); pon('rosa', 0, 0, 0.74); }
   else if (k === 'esq-ramas') { pon('rama', 0.4, -0.12, 0.92, 1.35); pon('rama', -0.12, 0.42, 0.92, 3.1); }
   else if (k === 'esq-eucalipto') { pon('eucalipto', 0.4, -0.12, 0.98, 1.4); pon('eucalipto', -0.12, 0.42, 0.98, 3.05); }
@@ -2501,7 +2501,7 @@ function amoFin(sc, p, sitio, note, avisos = [], o = {}) {
 }
 const amoMm = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const amoComo = (p, e) => p.impresion === 'una' ? mesaCambio(e, ' el diseño') : p.impresion === 'sueltas' ? ` En piezas sueltas: cada color va en su placa y se mete a presión en su hueco (${String(Math.round(p.holgura * 100) / 100).replace('.', ',')} mm de holgura por lado). Con letras pequeñas cuesta: mejor nombres grandes y sin segunda línea.` : '';
-const amoCabe = (W, H) => { if (W > 244 || H > 244) throw new Error(`Con estas medidas sale de ${W.toFixed(0)} × ${H.toFixed(0)} mm y no cabe en la cama de 256 mm. Baja el tamaño o elige una foto más pequeña.`); };
+const amoCabe = (W, H, foto) => { if (W > 244 || H > 244) throw new Error(`Con estas medidas sale de ${W.toFixed(0)} × ${H.toFixed(0)} mm y no cabe en la cama de 256 mm. ${foto ? 'Baja el tamaño o elige una foto más pequeña.' : 'Baja el tamaño o las medidas.'}`); };
 const amoCil = (x, y, z0, z1, r) => K.keep(K.keep(K.mf().Manifold.cylinder(z1 - z0, r, r, 40)).translate([x, y, z0]));
 
 /* base con ranura para dejar una placa de pie. Añade la lengüeta a la placa y devuelve cómo se monta */
@@ -2510,17 +2510,19 @@ const AMO_HB = 12, AMO_LEN = 8;
 function amoDePie(sc, p, pl, e, o = {}) {
   const { F, S, bb } = pl, yb = pl.yb, tw = o.tw || amoPieW(p.forma, bb.bw), alto = bb.bh, D = o.D || Math.max(26, Math.min(62, alto * 0.36)), L = o.L || tw + 14, h = p.holgura; let y = yb - 0.3; const fila = v => { const j = Math.round(v * F.res + F.h / 2 - 0.5), a = Math.round((-tw / 2) * F.res + F.w / 2), b = Math.round(tw / 2 * F.res + F.w / 2); for (let i = a; i < b; i++) if (!S[j * F.w + i]) return false; return true; };
   while (y > yb - alto * 0.45 && !fila(y)) y -= 0.4; pl.S = or(S, F.rect(-tw / 2, y - 0.6, tw / 2, yb + AMO_LEN)); const yS = o.yS || 0;
-  let sol = K.subtract(mesaCaja(L, D, o.HB || AMO_HB, 4), mBox(-tw / 2 - h - 0.1, yS - e / 2 - h, (o.HB || AMO_HB) - AMO_LEN - 0.4, tw / 2 + h + 0.1, yS + e / 2 + h, 99)); if (o.base) sol = o.base(sol);
+  let sol = K.subtract(mesaCaja(L, D, o.HB || AMO_HB, o.r || 4), mBox(-tw / 2 - h - 0.1, yS - e / 2 - h, (o.HB || AMO_HB) - AMO_LEN - 0.4, tw / 2 + h + 0.1, yS + e / 2 + h, 99)); if (o.base) sol = o.base(sol);
   sc.pon(o.grupo || 'Base', false, mesaObj('Base', [{ ...LM('Base', K.solidMesh(sol), pl.col.p), de: 'Base' }], [MESA_RECTO, [0, 0, 0]]));
   return { monta: [MESA_PIE, [0, yS + e / 2, (o.HB || AMO_HB) + yb]], D, L, alto: alto + (o.HB || AMO_HB) };
 }
 const amoTumbada = [MESA_RECTO, [0, 0, 0]];
 
+/* esquinas que sobresalen: en las placas son grandes y van casi dentro; en el corazón, más pequeñas y a caballo del borde */
+const amoEsq = (p, forma = p.forma) => ({ sobre: p.sobresale, ...(forma === 'corazon' ? {} : { esq: 0.38, fuera: -0.2 }) });
 /* 1. corazón (o placa) con los nombres */
 function gAmorCorazon(p) {
-  mesaCSG(); const W = p.ancho, H = p.formaC === 'corazon' ? W * 0.92 : p.alto, e = p.grosor, sc = amoSaco(), pl = amoPlaca(p, W, H, { forma: p.formaC, pad: p.cinta ? 12 : 0, sobre: p.sobresale });
+  mesaCSG(); const W = p.ancho, H = p.formaC === 'corazon' ? W * 0.92 : p.alto, e = p.grosor, sc = amoSaco(), pl = amoPlaca(p, W, H, { forma: p.formaC, pad: p.cinta ? 12 : 0, ...amoEsq(p, p.formaC) });
   if (p.cinta) { const h = holeTab(pl.F, pl.S, 'arriba', p.dCinta, undefined, undefined, Math.abs(pl.bb.cx) > 0.6 ? -pl.bb.cx / (pl.bb.bw / 2) / 0.85 * 100 : 0); pl.S = h.base; if (h.clear) pl.Lz.corta(sub(K.inv(pl.F, pl.F.blank()), h.clear)); }
-  amoPieza(sc, p, pl, e, { nombre: 'Regalo', monta: amoTumbada }); return amoFin(sc, p, [W, H], `Mide ${amoMm(pl.bb.bw)} × ${amoMm(pl.bb.bh)} mm. Se imprime tumbado y sin soportes.` + amoComo(p, e), pl.avisos, { tumbado: true });
+  amoCabe(pl.bb.bw, pl.bb.bh); amoPieza(sc, p, pl, e, { nombre: 'Regalo', monta: amoTumbada }); return amoFin(sc, p, [W, H], `Mide ${amoMm(pl.bb.bw)} × ${amoMm(pl.bb.bh)} mm. Se imprime tumbado y sin soportes.` + amoComo(p, e), pl.avisos, { tumbado: true });
 }
 /* 2. llavero: el agujero va dentro de la placa */
 function gAmorLlavero(p) {
@@ -2529,7 +2531,7 @@ function gAmorLlavero(p) {
   const agujero = (F, S) => { const D = K.edt(F, K.inv(F, S)), lim = ((r + 3) * F.res) ** 2, arr = p.agujero === 'arriba'; let q = Infinity;
     for (let j = 0; j < F.h; j++) for (let i = 0; i < F.w; i++) if (D[j * F.w + i] >= lim) { const x = (i + 0.5 - F.w / 2) / F.res, y = (j + 0.5 - F.h / 2) / F.res, v = arr ? y + 3 * Math.abs(x) : (p.agujero === 'der' ? -x : x) + 0.4 * Math.abs(y); if (v < q) { q = v; c = [x, y]; } }
     return c ? F.disk(c[0], c[1], r) : null; };
-  const pl = amoPlaca(p, W, H, k ? { pad: 12, padX: 14 } : { quita: agujero, rodea: true, evita: () => c && [c[0], c[1], r], sobre: p.sobresale, ...(p.forma === 'corazon' ? {} : { esq: 0.42, fuera: -0.1 }), mar: { no: 2.2, fina: 3.4, ancha: 3.2, doble: 4.2 }[p.borde] });
+  const pl = amoPlaca(p, W, H, k ? { pad: 12, padX: 14 } : { quita: agujero, rodea: true, evita: () => c && [c[0], c[1], r], ...amoEsq(p), mar: { no: 2.2, fina: 3.4, ancha: 3.2, doble: 4.2 }[p.borde] });
   if (k) { const h = holeTab(pl.F, pl.S, p.agujero, p.dAg); pl.S = h.base; if (h.clear) pl.Lz.corta(sub(K.inv(pl.F, pl.F.blank()), h.clear)); }
   amoPieza(sc, p, pl, e, { nombre: 'Llavero', monta: amoTumbada }); return amoFin(sc, p, [pl.bb.bw, pl.bb.bh], `Llavero de ${amoMm(pl.bb.bw)} × ${amoMm(pl.bb.bh)} mm. Se imprime tumbado y sin soportes.` + amoComo(p, e), pl.avisos, { tumbado: true });
 }
@@ -2544,7 +2546,7 @@ function gAmorPartido(p) {
 }
 /* 4. cartel de pie */
 function gAmorCartel(p) {
-  mesaCSG(); const W = p.ancho, H = p.alto, e = p.grosor, sc = amoSaco(), pl = amoPlaca(p, W, H, { pad: 10 }), b = amoDePie(sc, p, pl, e); amoPieza(sc, p, pl, e, { nombre: 'Cartel', grupo: 'Cartel', monta: b.monta });
+  mesaCSG(); const W = p.ancho, H = p.alto, e = p.grosor, sc = amoSaco(), pl = amoPlaca(p, W, H, { pad: 10, ...amoEsq(p) }), b = amoDePie(sc, p, pl, e, { r: 9 }); amoCabe(pl.bb.bw, pl.bb.bh + AMO_LEN); amoPieza(sc, p, pl, e, { nombre: 'Cartel', grupo: 'Cartel', monta: b.monta });
   return amoFin(sc, p, [W, b.D], `De pie mide ${amoMm(pl.bb.bw)} mm de ancho y ${amoMm(b.alto)} de alto. La placa entra ${AMO_LEN} mm en la ranura de la base.` + amoComo(p, e), pl.avisos);
 }
 /* 5. palabra grande con los nombres debajo. ♥ dentro de la palabra es un corazón */
@@ -2565,7 +2567,7 @@ function gAmorFoto(p, o) {
   const vw = p.ventana === 'corazon' ? Math.min(fw - 6, (fh - 6) / 0.92) : fw - 8, vh = p.ventana === 'corazon' ? vw * 0.92 : fh - 8, ga = cs * TW + (cs - 1) * G, gh = fs * TH + (fs - 1) * G, ft = Math.max(1, (p.tam || 100) / 100), W = Math.max(ga + 7, p.marcoW || (ga + 7) * ft), hay = amoNombres(p).length > 0, zT = hay ? Math.max(20, Math.min(46, W * 0.26)) : 0; let arr = 3.5, H = 0, mh = 0, cy = [], F = null, S = null; const forma = p.formaM;
   /* baja las fotos hasta que las bandejas queden tapadas por la forma elegida */
   for (let it = 0; it < 60; it++) { const yt = arr + gh, fin = arr + gh - TH / 2 + vh / 2 + 3 + zT + 4; const jus = Math.max(yt + 3.5, fin); if (it === 0) mh = p.marcoH || (ft > 1 ? jus * ft : 0); H = Math.max(jus, mh); if (it === 0 && mh > jus) arr += (mh - jus) / 2; if (H > 250) break; F = frame(W + 2, H + 2 + (o.pie ? 20 : 24), { maxPx: Math.min(K.QUALITY.maxPx, 1100) }); S = amoForma(F, forma, W, H); const cabe = amoTabla(F, erode(F, S, 0.4)); if (cabe(-ga / 2, -H / 2 + arr, ga / 2, -H / 2 + arr + gh)) break; arr += 2; }
-  amoCabe(W, H + (o.pie ? AMO_LEN : 8)); const cen = []; for (let j = 0; j < fs; j++) for (let i = 0; i < cs; i++) cen.push([-ga / 2 + TW / 2 + i * (TW + G), -H / 2 + arr + TH / 2 + j * (TH + G)]);
+  amoCabe(W, H + (o.pie ? AMO_LEN : 8), true); const cen = []; for (let j = 0; j < fs; j++) for (let i = 0; i < cs; i++) cen.push([-ga / 2 + TW / 2 + i * (TW + G), -H / 2 + arr + TH / 2 + j * (TH + G)]);
   const quita = Q => { let m = Q.blank(); for (const [x, y] of cen) m = or(m, p.ventana === 'corazon' ? Q.shape('corazon', x, y, vw, vh) : p.ventana === 'ovalo' ? Q.shape('ovalo', x, y, vw, vh) : p.ventana === 'arco' ? shift(Q, amoForma(Q, 'arco', vw, vh), x, y) : Q.rectC(x, y, vw, vh, 3)); return m; }, yv = cen[cen.length - 1][1] + vh / 2;
   const pl = amoPlaca(p, W, H, { F, S, forma, quita, bloques: hay ? [{ opciones: amoNombres(p), dib: true, zona: [-W / 2, yv + 2, W / 2, H / 2] }] : [] });
   const patas = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [a * (fw / 2 + cl + rb / 2), b * (fh / 2 - 4)]), agu = s => { for (const [x, y] of cen) for (const [a, b] of patas) s = K.subtract(s, amoCil(x + a, -y + b, -1, PA + 0.3, 1.9 + p.holgura)); return s; };
@@ -2994,7 +2996,7 @@ const AMO_PFOTO = [sel('foto', 'Tu foto', 'insta', Object.fromEntries(Object.ent
 mAmor('amor-corazon', 'Corazón con nombres', 'Un corazón (o la forma que quieras) con los dos nombres. Con anilla para una cinta si la pides.', { sobre: true, formas: ['formaC', 'corazon', Object.keys(AMO_FORMAS)], medidas: [num('ancho', 'Ancho', 100, 40, 220, 1), num('alto', 'Alto', 80, 30, 220, 1, { show: p => p.formaC !== 'corazon' }), chk('cinta', 'Anilla para una cinta', false), num('dCinta', 'Ø del agujero', 5, 3, 12, 0.5, { show: p => p.cinta })], holgura: AMO_SOLOPIEZAS }, p => gAmorCorazon(p));
 mAmor('amor-llavero', 'Llavero de pareja', 'Llavero con los dos nombres y un dibujo.', { estilo: 'latido', sobre: true, medidas: [num('ancho', 'Ancho', 58, 30, 120, 1), num('alto', 'Alto', 36, 18, 100, 1), sel('agujero', 'Agujero', 'izq', { izq: 'Izquierda', der: 'Derecha', arriba: 'Arriba' }), num('dAg', 'Ø del agujero', 4.5, 3, 8, 0.5)], holgura: AMO_SOLOPIEZAS }, p => gAmorLlavero(p));
 mAmor('amor-partido', 'Corazón partido', 'Dos llaveros, uno para cada uno, que juntos forman un corazón.', { estilo: 'suave', sobre: true, sin: ['union', 'filas', 'posDib', 'forma'], def: { borde: 'no' }, medidas: [num('ancho', 'Ancho del corazón entero', 92, 50, 180, 1), num('dAg', 'Ø del agujero', 4.5, 3, 8, 0.5), chk('dosColores', 'La segunda mitad de otro color', false)] }, p => gAmorPartido({ ...p, filas: 'una', posDib: 'arriba' }));
-mAmor('amor-cartel', 'Cartel de pie', 'Placa con los nombres que se mete en una base.', { estilo: 'osito', medidas: [num('ancho', 'Ancho', 130, 60, 220, 1), num('alto', 'Alto', 90, 40, 200, 1)] }, p => gAmorCartel(p));
+mAmor('amor-cartel', 'Cartel de pie', 'Placa con los nombres que se mete en una base.', { sobre: true, estilo: 'osito', medidas: [num('ancho', 'Ancho', 130, 60, 220, 1), num('alto', 'Alto', 90, 40, 200, 1)] }, p => gAmorCartel(p));
 mAmor('amor-love', 'Letrero LOVE', 'Una palabra grande con un corazón y los nombres debajo. La palabra la eliges tú.', { estilo: 'clasico', def: { paleta: 'blanco' }, sin: ['forma', 'borde', 'dibujo', 'img', 'umbral', 'posDib', 'tamDib', 'fondo', 'filas'], antes: [txt('palabra', 'Palabra grande (♥ es un corazón)', 'L♥VE'), fnt('fuenteP', 'Fuente de la palabra', 'lilita'), chk('corOtro', 'Corazón de otro color', false)], medidas: [num('ancho', 'Ancho', 150, 80, 230, 1), num('altoMax', 'Alto máximo de la palabra', 60, 20, 120, 1), num('contorno', 'Contorno', 4, 2, 10)], grosor: 4 }, p => gAmorLove(p));
 mAmor('amor-foto', 'Marco de foto de pie', 'Una foto detrás de una ventana de corazón, con los nombres debajo y base.', { estilo: 'rosaleda', formas: ['formaM', 'redondo', AMO_RECTAS], antes: AMO_PFOTO, medidas: AMO_PMARCO, grosorMin: 3 }, p => gAmorFoto(p, { rej: [1, 1], pie: true }));
 mAmor('amor-foto-duo', 'Marco para dos fotos', 'Dos fotos juntas, con base.', { estilo: 'ramas', formas: ['formaM', 'redondo', AMO_RECTAS], antes: AMO_PFOTO, medidas: AMO_PMARCO, grosorMin: 3 }, p => gAmorFoto(p, { rej: [2, 1], pie: true }));
