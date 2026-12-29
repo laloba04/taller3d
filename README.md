@@ -6,11 +6,11 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 
 ## Qué incluye
 
-- **177 modelos** en 19 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, chapas, para colorear y oficina.
+- **193 modelos** en 20 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, chapas, para colorear y oficina.
 - **Vista previa 3D** que se actualiza mientras editas. El cálculo va en segundo plano (Web Worker), así que la página no se congela con los modelos pesados.
 - **Descarga en STL y 3MF**. El 3MF lleva cada color como una pieza separada, para imprimir multicolor (AMS/MMU) o hacer cambios de filamento. El STL une todas las piezas en un único sólido cerrado.
 - **Geometría 3D real con [Manifold](https://github.com/elalish/manifold)** (WebAssembly): uniones y restas de sólidos que siempre dan mallas válidas. El abrelatas, por ejemplo, es una sola pieza con la ranura restada en 3D.
-- **Proyecto de Bambu Studio** en las lámparas de litofanía y los nombres de mesa: cada pieza sale en su placa, para la A1 o la P2S, con el relleno al 100 % en las piezas con foto y los soportes activados solo en las que los necesitan.
+- **Proyecto de Bambu Studio** en las lámparas de litofanía, los nombres de mesa y los adornos: cada pieza sale en su placa, para la A1 o la P2S, con el relleno al 100 % en las piezas con foto y los soportes activados solo en las que los necesitan.
 - **Deshacer y rehacer** (Ctrl + Z / Ctrl + Y), **guardar y abrir el diseño** en un archivo `.t3d.json` y **Mis medidas** (se guardan en el navegador).
 - **Buscador y listado completo** en *Modelos*, con filtro por categoría.
 - **Favoritos**: se guardan en el navegador.
@@ -39,6 +39,15 @@ Fotos en relieve que se ven al encender la luz.
 **Ajustes de impresión:** el proyecto de Bambu lleva las piezas con foto con todo paredes (en vez de relleno en zigzag) y velocidad baja, solo en esas piezas. Con el perfil normal, los bordes finos vibran y se deshacen en la parte alta.
 
 **Prueba de encaje:** una casilla saca solo la pieza que encaja en la luz o en el soporte, para probarla antes de imprimir todo.
+
+## Adornos con nombre
+
+Nombres para lápices, bolis, pajitas, pulseras, cordones y cables:
+
+- **Cómo se ponen:** atravesados a lo largo, de capuchón, cruzados, en cuentas sueltas (una por letra) o con un clip abierto por debajo para el cable. El agujero va tumbado y con techo a 45°, sin soportes.
+- **Estilo:** plantillas, cuatro bases, letras en relieve, a ras o grabadas, 34 iconos (o el tuyo), borde de otro color, letras de colores y cuentas separadoras. Nueve temas con dibujo propio: dinosaurio, mariposa, coche, arcoíris, helado, camiseta, gorro y bastón, nieve y lazo.
+- **Listas:** un nombre por línea; `Emma 2` hace dos copias, `Emma | rosa | corona` cambia color e icono, y se puede pegar desde Excel. Hasta 60 piezas por descarga, repartidas en placas.
+- **Kit** (lápiz, pajita, pulsera y cable a juego por persona), **cuentas sueltas** y **prueba de agujero** con los tres ajustes.
 
 ## Nombres de mesa
 

@@ -155,7 +155,7 @@ function buildForm(m) {
   for (const p of m.params) {
     const box = el('div', { class: 'f' + (p.type === 'chk' ? ' chk' : ''), 'data-k': p.k });
     /* alCambiar: el parámetro puede cambiar otros (p. ej. un ajuste rellena tres campos); devuelve sus claves para actualizar los controles */
-    const set = (x) => { v[p.k] = numVal(p, x); if (p.alCambiar) for (const k of p.alCambiar(v) || []) syncField(m, k); refreshVisibility(m); refreshLienzos(); schedule(); };
+    const set = (x) => { v[p.k] = numVal(p, x); if (p.alCambiar) for (const k of p.alCambiar(v) || []) { if (k === '*colores') delete state.colors[m.id]; else syncField(m, k); } refreshVisibility(m); refreshLienzos(); schedule(); };
     if (p.type === 'text') { const i = el('input', { type: 'text', value: v[p.k] ?? '' }); i.addEventListener('input', () => set(i.value)); if (/^detras/.test(p.k)) i.addEventListener('focus', () => fit('atras')); box.append(el('label', {}, p.label), i);
       /* campos de icono/emoji: botonera con emojis para elegir sin teclado (en el campo de icono sustituye; en un texto se inserta donde está el cursor) */
       if (/icono|emoji/i.test(p.label + ' ' + p.k)) { const solo = p.k === 'icono', lista = p.k === 'iconos'; const bar = el('div', { class: 'emojis' });
@@ -481,6 +481,7 @@ function actualizaDims() {
 function resize() { if (!renderer) return; const b = $('#viewer'); const w = b.clientWidth, h = b.clientHeight || 1; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 function loop() { raf = requestAnimationFrame(loop); controls.update(); grid.visible = !state.encendida && camera.position.z > 0; renderer.render(scene, camera); }
 function stopViewer() { cancelAnimationFrame(raf); raf = 0; }
+let refs = null;
 function showMeshes(parts) {
   for (const m of meshes) { group.remove(m); m.geometry.dispose(); m.material.dispose(); } meshes = [];
   for (const p of parts) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.mesh.pos instanceof Float32Array ? p.mesh.pos : Float32Array.from(p.mesh.pos), 3)); g.setIndex(new THREE.BufferAttribute(p.mesh.idx instanceof Uint32Array ? p.mesh.idx : Uint32Array.from(p.mesh.idx), 1));
@@ -491,6 +492,9 @@ function showMeshes(parts) {
     let mat; if (conLuz) mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
     else mat = new THREE.MeshStandardMaterial({ color: state.encendida ? new THREE.Color(p.color).multiplyScalar(0.25) : p.color, roughness: 0.62, metalness: 0.02, flatShading: false });
     const mesh = new THREE.Mesh(ng, mat); if (state.montada && p.montaje) { mesh.matrixAutoUpdate = false; mesh.matrix.fromArray(p.montaje); } group.add(mesh); meshes.push(mesh); }
+  /* objeto de referencia (lápiz, pajita…): solo se ve, no se descarga ni cuenta en las medidas */
+  if (refs) { scene.remove(refs); refs.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); refs = null; }
+  const rf = state.montada && state.result && state.result.parts === parts && state.result.ref; if (rf && rf.length) { refs = new THREE.Group(); for (const p of rf) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.mesh.pos, 3)); g.setIndex(new THREE.BufferAttribute(p.mesh.idx, 1)); const n = g.toNonIndexed(); g.dispose(); n.computeVertexNormals(); refs.add(new THREE.Mesh(n, new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.6 }))); } scene.add(refs); }
   grupos = agrupar(parts); aplicarOffsets();
   if (state.refit) { fit(false); state.refit = false; }
 }
@@ -499,7 +503,7 @@ function fit(top) {
     const f = state.result && state.result.frente; if (f === 'arriba') return fit(true);
     const redonda = typeof f === 'number', b = new THREE.Box3().setFromObject(redonda ? meshes[0] : group), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), a = redonda ? f : -Math.PI / 2;
     const d = Math.max(s.z, redonda ? s.x : s.x / Math.max(0.5, camera.aspect), 20) / Math.tan(camera.fov * Math.PI / 360) * 0.7 + s.y / 2; camera.position.set(c.x + d * Math.cos(a), c.y + d * Math.sin(a), c.z + d * 0.04); controls.target.copy(c); camera.near = d / 100; camera.far = d * 20; camera.updateProjectionMatrix(); controls.update(); return; }
-  const bb = new THREE.Box3().setFromObject(group); if (bb.isEmpty()) return; const c = bb.getCenter(new THREE.Vector3()); const s = bb.getSize(new THREE.Vector3()); const r = Math.max(s.x, s.y, s.z * 1.5, 20);
+  const bb = new THREE.Box3().setFromObject(group); if (bb.isEmpty()) return; const c = bb.getCenter(new THREE.Vector3()); const s = bb.getSize(new THREE.Vector3()); const r = Math.max(s.x, s.y, s.z * 1.5, 20) * (refs ? Math.max(1.4, Math.min(1.9, 1.5 / camera.aspect)) : 1);   /* con el lápiz o la pajita puestos, un poco más lejos */
   const dist = r / Math.tan(camera.fov * Math.PI / 360) * 0.75;
   /* 'atras': desde abajo, como si se le diera la vuelta a la pieza (el texto de atrás se lee al derecho) */
   if (top === 'atras') camera.position.set(c.x, c.y + 0.001, c.z - dist); else if (top) camera.position.set(c.x, c.y - 0.001, c.z + dist); else camera.position.set(c.x + dist * 0.35, c.y - dist * 0.75, c.z + dist * 0.6);

@@ -74,6 +74,8 @@ function measure(lines, f, lh = 1.15) {
   const u = 1 / 200;
   return { w: Math.max(w * u, 1e-3), h: Math.max((bot - top) * u, 1e-3), top: top * u, bot: bot * u, L: L.map(s => ({ t: s.t, l: s.l * u, r: s.r * u, a: s.a * u, d: s.d * u, b: s.b * u })) };
 }
+/* posición de cada letra (y el ancho total) por 1 mm de cuerpo, con kerning */
+function avances(t, f) { mctx.font = fontStr(f, 200); const c = [...t]; return c.map((_, i) => mctx.measureText(c.slice(0, i).join('')).width / 200).concat(mctx.measureText(t).width / 200); }
 function fitSize(lines, f, maxW, maxH, lh) { const m = measure(lines, f, lh); return Math.min(maxW / m.w, maxH ? maxH / m.h : Infinity); }
 
 /* ---------- marco de trabajo (rejilla de píxeles en mm, origen en el centro, y hacia abajo) ---------- */
@@ -639,8 +641,9 @@ function thumbLuz(r, W, H) {
 }
 /* miniatura de un modelo que se monta: las piezas en su sitio, en perspectiva isométrica (con búfer de profundidad, al doble de tamaño) */
 function thumbMontada(r, W, H) {
-  const S = 2, w = W * S, h = H * S, a = -0.38, t = 0.42, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(t), st = Math.sin(t), Q = []; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const L of r.layers) { const P = L.mesh.pos, M = L.montaje, o = new Float32Array(P.length);
+  const S = 2, w = W * S, h = H * S, a = r.tumbado ? -0.3 : -0.38, t = r.tumbado ? 0.95 : 0.42, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(t), st = Math.sin(t), Q = []; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  for (const L of [...r.layers, ...(r.ref || [])]) { const P = L.mesh.pos, M = L.montaje || ID, o = new Float32Array(P.length);
     for (let i = 0; i < P.length; i += 3) { const [x, y, z] = [0, 1, 2].map(k => P[i] * M[k] + P[i + 1] * M[4 + k] + P[i + 2] * M[8 + k] + M[12 + k]); const u = x * ca - y * sa, v = x * sa + y * ca;
       o[i] = u; o[i + 1] = z * ct + v * st; o[i + 2] = z * st - v * ct; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, o[i + 1]); y1 = Math.max(y1, o[i + 1]); }
     Q.push([o, L.mesh.idx, hex(L.color)]); }
@@ -759,6 +762,6 @@ function demoImage(kind = 'dibujo') {
 }
 
 return { IS_DOM, canvas: mkCanvas, setFontSource, useManifold, hasCSG, csgFree, mf: () => MF, keep, maskSolid, meshSolid, union, subtract, intersect, solidMesh, checkMesh, unionMeshes, renderThumb,
-  traceLoops, makeQR, tube, threadProfile, shell, maskHeightMesh, translateMesh, mergeMeshes, signedDist, level, MESH_WARN, setQuality, QUALITY, FONTS, font, loadFont, measure, fitSize, frame, or, and, sub, inv, count, edt, dilate, erode, close, open, outline, ring, fillHoles, bbox, extreme, shift, mirrorTo, components,
+  traceLoops, makeQR, tube, threadProfile, shell, maskHeightMesh, translateMesh, mergeMeshes, signedDist, level, MESH_WARN, setQuality, QUALITY, FONTS, font, fontStr, avances, loadFont, measure, fitSize, frame, or, and, sub, inv, count, edt, dilate, erode, close, open, outline, ring, fillHoles, bbox, extreme, shift, mirrorTo, components,
   SHAPES, shapePath, PATTERNS, snowflake, wifiIcon, star, regPoly, roundRect, extrude, maskToMesh, meshFromMasks, meshFromMasksOk, fixOrientation, lathe, heightMesh, newMesh, toSTL, to3MF, agrupar, demoImage, rng };
 })();
