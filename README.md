@@ -65,7 +65,7 @@ Cinco carteles con el mismo editor: nacimiento (fecha, hora, peso y talla), cump
 Nombres para lápices, bolis, pajitas, pulseras, cordones y cables:
 
 - **Cómo se ponen:** atravesados a lo largo, de capuchón, cruzados, en cuentas sueltas (una por letra) o con un clip abierto por debajo para el cable. El agujero va tumbado y con techo a 45°, sin soportes.
-- **Estilo:** plantillas, cuatro bases, letras en relieve, a ras o grabadas, 34 iconos (o el tuyo), borde de otro color, letras de colores y cuentas separadoras. Nueve temas con dibujo propio: dinosaurio, mariposa, coche, arcoíris, helado, camiseta, gorro y bastón, nieve y lazo.
+- **Estilo:** plantillas, cuatro bases, letras en relieve, a ras o grabadas, 34 iconos (o el tuyo), borde de otro color, letras de colores y cuentas separadoras. Nueve temas con dibujo propio: dinosaurio, mariposa, coche, arcoíris, helado, camiseta, gorro y bastón, nieve y lazo. La plantilla, la base, las letras, los colores, el icono y la fuente se eligen viendo su miniatura.
 - **Listas:** un nombre por línea; `Emma 2` hace dos copias, `Emma | rosa | corona` cambia color e icono, y se puede pegar desde Excel. Hasta 60 piezas por descarga, repartidas en placas.
 - **Kit** (lápiz, pajita, pulsera y cable a juego por persona), **cuentas sueltas** y **prueba de agujero** con los tres ajustes.
 
