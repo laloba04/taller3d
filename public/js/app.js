@@ -202,7 +202,7 @@ function elector(m, p, v, set) {
     const b = el('button', { type: 'button', title: nom, 'data-v': k }); b.addEventListener('click', () => { set(k); marcaMini(b.closest('.f'), k); });
     if (p.mini === 'fuente') { const f = K.FONTS.find(q => q.id === k), s = el('span', {}, String((p.muestra && v[p.muestra]) || p.prueba).slice(0, 12)); s.style.fontFamily = `"${f.fam}"`; s.style.fontWeight = f.w; b.append(s); }
     else if (k === 'no') b.append(el('span', { class: 'mini-t' }, nom)); else if (k === 'propio') b.append(el('span', { class: 'mini-t' }, '⬆ Tu logo'));
-    else { const im = el('img', { alt: nom }); b.append(im); const cl = [p.mini, k, p.mini === 'estilo' ? v.nombre1 + '&' + v.nombre2 : ''].join('|'); if (miniCache.has(cl)) im.src = miniCache.get(cl); else miniCola.push(() => { if (!im.isConnected) return; const u = CAT.mini(p.mini, k, v).toDataURL(); miniCache.set(cl, u); im.src = u; }); }
+    else { const im = el('img', { alt: nom }); b.append(im); const cl = [p.mini, k, p.mini === 'estilo' ? v.nombre1 + '&' + v.nombre2 : p.mini === 'paleta' && k === 'estilo' ? v.estilo : ''].join('|'); if (miniCache.has(cl)) im.src = miniCache.get(cl); else miniCola.push(() => { if (!im.isConnected) return; const u = CAT.mini(p.mini, k, v).toDataURL(); miniCache.set(cl, u); im.src = u; }); }
     if (k !== 'no' && (p.mini === 'estilo' || p.mini === 'borde' || p.mini === 'forma' || p.mini === 'paleta' || p.mini === 'modo' || p.mini === 'ventana')) b.append(el('small', {}, nom)); g.append(b); }
   const lab = el('label', {}, p.label, el('em', {})), out = [lab, g]; if (ops.length > 9 || p.mini === 'estilo') { const mas = el('button', { type: 'button', class: 'ghost mini-mas' }), pon = () => { const ab = miniAbiertas.has(id); g.classList.toggle('plegado', !ab); enfoca(g); mas.textContent = ab ? 'Ver menos' : `Ver los ${ops.length}`; }; mas.addEventListener('click', () => { miniAbiertas.has(id) ? miniAbiertas.delete(id) : miniAbiertas.add(id); pon(); }); pon(); out.push(mas); }
   if (p.pistas) { const pi = el('small', { class: 'pista mini-p hidden' }); pi.textos = p.pistas; out.push(pi); }
@@ -210,7 +210,7 @@ function elector(m, p, v, set) {
   return out;
 }
 function enfoca(g) { const on = g.querySelector('button.on'); if (on && g.classList.contains('plegado')) g.scrollTop = Math.max(0, on.offsetTop - g.offsetTop - 4); }
-function syncField(m, k) { const p = m.params.find(q => q.k === k), b = $('#params').querySelector(`[data-k="${k}"]`); if (!p || !b) return; const x = vals(m)[k];
+function syncField(m, k) { const p = m.params.find(q => q.k === k), b = $('#params').querySelector(`[data-k="${k}"]`); if (!p || !b) return; const x = vals(m)[k]; if (p.mini === 'paleta') { const im = b.querySelector('button[data-v="estilo"] img'); if (im) im.src = CAT.mini('paleta', 'estilo', vals(m)).toDataURL(); }
   b.querySelectorAll('select, input[type=range], input[type=number], input[type=text]').forEach(i => { i.value = String(x); }); b.querySelectorAll('textarea, input[type=date]').forEach(i => { i.value = String(x ?? ''); }); b.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = !!x; }); marcaMini(b, x); }
 const lienzos = new Set(); function refreshLienzos() { for (const f of lienzos) f(); }
 function refreshVisibility(m) { const v = vals(m); for (const p of m.params) { if (!p.show) continue; const b = $('#params').querySelector(`[data-k="${p.k}"]`); if (b) b.classList.toggle('hidden', !p.show(v)); } }
