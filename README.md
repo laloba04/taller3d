@@ -6,7 +6,7 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 
 ## Qué incluye
 
-- **267 modelos** en 24 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, regalos de amor, chapas, para colorear y oficina.
+- **283 modelos** en 24 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, regalos de amor, chapas, para colorear y oficina.
 - **Vista previa 3D** que se actualiza mientras editas. El cálculo va en segundo plano (Web Worker), así que la página no se congela con los modelos pesados.
 - **Descarga en STL y 3MF**. El 3MF lleva cada color como una pieza separada, para imprimir multicolor (AMS/MMU) o hacer cambios de filamento. El STL une todas las piezas en un único sólido cerrado.
 - **Geometría 3D real con [Manifold](https://github.com/elalish/manifold)** (WebAssembly): uniones y restas de sólidos que siempre dan mallas válidas. El abrelatas, por ejemplo, es una sola pieza con la ranura restada en 3D.
@@ -63,10 +63,11 @@ Llaveros, juegos, cajas y tarjetas para regalar, con dos colores como mucho en c
 
 ## Recuerdos de pareja
 
-Piezas de pie, con su peana, para la estantería. Todas se imprimen tumbadas y encajan sin pegamento.
+Piezas de pie, con su peana, para la estantería, y llaveros. Todo se imprime tumbado y encaja sin pegamento.
 
 - **Mensajes:** bocadillo, frase de un trazo, torre de palabras, neón, poste con flechas, corazón lleno de palabras, cartel de cine, definición, chat, palabras cruzadas, libro abierto, sello, corazón con cinta y cartel para la puerta.
 - **Fechas:** torre de cifras, reloj parado en el minuto exacto, la luna de aquella noche (la fase se calcula de verdad), kilómetro cero, templo con la fecha en romanos, brújula, línea del tiempo, anillos de árbol y arco de flores.
+- **Llaveros:** sol y luna, yin y yang, infinito, latido, letra y corazón, nuestro sitio, entrada, chapa de identidad, vinilo, casete, sobre, flecha de Cupido, aguacates, cartas, café y dos corazones.
 - La peana llega siempre bajo el centro de peso, y si un dibujo tiene trozos sueltos se unen solos.
 
 ## Carteles de bebé
