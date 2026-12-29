@@ -52,7 +52,7 @@ button{font:inherit;cursor:pointer}
 #params{display:grid;gap:10px;margin-top:10px}
 .f label{display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:4px}
 .f label em{font-style:normal;color:var(--muted);font-weight:500}
-.f input[type=text],.f textarea,.f select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px;background:#fbfaf7;color:var(--ink)}
+.f input[type=text],.f input[type=date],.f textarea,.f select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px;background:#fbfaf7;color:var(--ink)}
 .f select option{color:var(--ink);background:#fff}
 .f textarea{min-height:70px;resize:vertical}
 .f .row{display:flex;gap:8px;align-items:center}

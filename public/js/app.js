@@ -148,6 +148,10 @@ function renderCats() {
 /* ---------- parámetros ---------- */
 function defaults(m) { const v = {}; for (const p of m.params) v[p.k] = p.type === 'img' ? demo(p.demo) : p.type === 'lienzo' ? p.nuevo(demo) : p.def; return v; }
 function vals(m) { if (!state.values[m.id]) state.values[m.id] = defaults(m); return state.values[m.id]; }
+/* modelos de un mismo grupo (p. ej. San Valentín): lo que cambias en uno (nombres, estilo, colores…) pasa a los demás al abrirlos */
+const compartido = {};
+function apuntaGrupo(m, ks) { if (!m.grupo) return; const g = compartido[m.grupo] || (compartido[m.grupo] = {}), v = vals(m); for (const k of ks) if (m.comunes.includes(k) && k in v) g[k] = v[k]; }
+function traeGrupo(m) { const g = m.grupo && compartido[m.grupo]; if (!g) return; const v = vals(m); let cambia = false; for (const p of m.params) if (p.k in g && m.comunes.includes(p.k) && v[p.k] !== g[p.k]) { if (p.k === 'paleta') cambia = true; v[p.k] = g[p.k]; } if (cambia) delete state.colors[m.id]; }
 function numVal(p, v) { return p.type === 'num' ? +v : p.type === 'sel' && typeof p.def === 'number' ? +v : v; }
 const EMOJIS = ['❤️', '⭐', '🌸', '🐾', '🐶', '🐱', '🦜', '🐰', '🦄', '🦋', '🌈', '☀️', '🌙', '🍀', '🎄', '🎅', '⛄', '🎁', '🎂', '👑', '⚽', '🏀', '🎵', '💎'];
 function buildForm(m) {
@@ -155,7 +159,7 @@ function buildForm(m) {
   for (const p of m.params) {
     const box = el('div', { class: 'f' + (p.type === 'chk' ? ' chk' : ''), 'data-k': p.k });
     /* alCambiar: el parámetro puede cambiar otros (p. ej. un ajuste rellena tres campos); devuelve sus claves para actualizar los controles */
-    const set = (x) => { v[p.k] = numVal(p, x); if (p.alCambiar) for (const k of p.alCambiar(v) || []) { if (k === '*colores') delete state.colors[m.id]; else syncField(m, k); } refreshVisibility(m); refreshLienzos(); schedule(); };
+    const set = (x) => { v[p.k] = numVal(p, x); const ks = p.alCambiar ? p.alCambiar(v) || [] : []; for (const k of ks) { if (k === '*colores') delete state.colors[m.id]; else syncField(m, k); } apuntaGrupo(m, [p.k, ...ks]); refreshVisibility(m); refreshLienzos(); schedule(); };
     if (p.type === 'text') { const i = el('input', { type: 'text', value: v[p.k] ?? '' }); i.addEventListener('input', () => set(i.value)); if (/^detras/.test(p.k)) i.addEventListener('focus', () => fit('atras')); box.append(el('label', {}, p.label), i);
       /* campos de icono/emoji: botonera con emojis para elegir sin teclado (en el campo de icono sustituye; en un texto se inserta donde está el cursor) */
       if (/icono|emoji/i.test(p.label + ' ' + p.k)) { const solo = p.k === 'icono', lista = p.k === 'iconos'; const bar = el('div', { class: 'emojis' });
@@ -164,6 +168,7 @@ function buildForm(m) {
             else { const a0 = i.selectionStart ?? i.value.length, a1 = i.selectionEnd ?? a0; i.value = i.value.slice(0, a0) + e + i.value.slice(a1); }
             set(i.value); i.focus(); }); bar.append(b); }
         box.append(bar, el('small', { class: 'pista' }, 'También puedes escribir cualquier emoji: Windows + . (punto) en Windows, Ctrl + Cmd + Espacio en Mac.')); } }
+    else if (p.type === 'fecha') { const i = el('input', { type: 'date', value: v[p.k] ?? '' }); i.addEventListener('change', () => { if (i.value) set(i.value); }); box.append(el('label', {}, p.label), i); }
     else if (p.type === 'area') { const i = el('textarea', {}); i.value = v[p.k] ?? ''; i.addEventListener('input', () => set(i.value)); box.append(el('label', {}, p.label), i); }
     else if (p.type === 'font') { const s = el('select', {}); for (const fo of K.FONTS) { const o = el('option', { value: fo.id }, fo.name); o.style.fontFamily = `"${fo.fam}"`; s.append(o); } s.value = v[p.k]; s.addEventListener('change', () => set(s.value)); box.append(el('label', {}, p.label), s); }
     else if (p.type === 'sel') { const s = el('select', {}); for (const [k, l] of Object.entries(p.opts)) s.append(el('option', { value: k }, l)); s.value = String(v[p.k]); s.addEventListener('change', () => set(s.value)); box.append(el('label', {}, p.label), s); }
@@ -177,7 +182,7 @@ function buildForm(m) {
     else if (p.type === 'img') {
       const cv = el('canvas', { width: 108, height: 108 }); const draw = () => { const c = cv.getContext('2d'); c.clearRect(0, 0, 108, 108); const im = v[p.k]; const s = Math.min(108 / im.width, 108 / im.height); c.drawImage(im, (108 - im.width * s) / 2, (108 - im.height * s) / 2, im.width * s, im.height * s); }; draw();
       const inp = el('input', { type: 'file', accept: 'image/*' });
-      inp.addEventListener('change', () => { const file = inp.files[0]; if (!file) return; const im = new Image(); im.onload = () => { v[p.k] = im; draw(); schedule(); }; im.onerror = () => showErr('No se ha podido leer esa imagen.'); im.src = URL.createObjectURL(file); });
+      inp.addEventListener('change', () => { const file = inp.files[0]; if (!file) return; const im = new Image(); im.onload = () => { v[p.k] = im; apuntaGrupo(m, [p.k]); draw(); schedule(); }; im.onerror = () => showErr('No se ha podido leer esa imagen.'); im.src = URL.createObjectURL(file); });
       const reset = el('button', { type: 'button', class: 'ghost' }, 'Ejemplo'); reset.addEventListener('click', () => { v[p.k] = demo(p.demo); draw(); schedule(); });
       box.append(el('label', {}, p.label, el('em', {}, p.hint || 'PNG transparente o dibujo negro')), el('div', { class: 'img' }, cv, el('label', { class: 'btn' }, 'Subir imagen', inp), reset));
     }
@@ -186,7 +191,7 @@ function buildForm(m) {
   refreshVisibility(m); pintaMedidas(m); histo(m); apunta(m);
 }
 function syncField(m, k) { const p = m.params.find(q => q.k === k), b = $('#params').querySelector(`[data-k="${k}"]`); if (!p || !b) return; const x = vals(m)[k];
-  b.querySelectorAll('select, input[type=range], input[type=number], input[type=text]').forEach(i => { i.value = String(x); }); b.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = !!x; }); }
+  b.querySelectorAll('select, input[type=range], input[type=number], input[type=text]').forEach(i => { i.value = String(x); }); b.querySelectorAll('textarea, input[type=date]').forEach(i => { i.value = String(x ?? ''); }); b.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = !!x; }); }
 const lienzos = new Set(); function refreshLienzos() { for (const f of lienzos) f(); }
 function refreshVisibility(m) { const v = vals(m); for (const p of m.params) { if (!p.show) continue; const b = $('#params').querySelector(`[data-k="${p.k}"]`); if (b) b.classList.toggle('hidden', !p.show(v)); } }
 
@@ -412,7 +417,7 @@ function renderLayers(parts) {
 async function download() {
   const r = state.result, m = state.model; if (!r || !r.parts.length) return; const btn = $('#btn-dl'); btn.disabled = true; $('#dl-msg').textContent = 'Preparando archivos…';
   try {
-    const v = vals(m); const tag = String(v.texto || v.nombre || v.usuario || v.letra || '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 24);
+    const v = vals(m); const tag = String(v.texto || v.nombre || v.nombre1 || v.usuario || v.letra || '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 24);
     const base = m.id + (tag ? '-' + tag : '');
     const readme = `${m.name}\nGenerado con Taller 3D.\n\n${base}.3mf: cada capa es una pieza con su color (asígnale filamento en el laminador).\n${base}.stl: {STL}\n\nPiezas:\n` + r.parts.map(p => `- ${p.name}${p.z1 !== undefined ? ` (z ${p.z0}–${p.z1} mm)` : ''}`).join('\n') + '\n';
     const impresora = $('#dl-impresora select').value; try { localStorage.setItem('t3d-impresora', impresora); } catch (e) { }
@@ -514,7 +519,7 @@ function openModel(id) {
   const c = state.cat && state.cat.models.includes(id) ? state.cat : CATEGORIES.find(c => c.models.includes(id));
   crumbs([{ label: 'Inicio', href: '#inicio' }, { label: c.name, href: '#' + c.id }, { label: m.name }]);
   $('#m-title').textContent = m.name; $('#m-desc').textContent = m.desc; $('#dl-msg').textContent = ''; $('#m-fallo').href = '#mejoras-' + id;
-  thumbQ = []; initViewer(); if (!raf) loop(); state.refit = true; resize(); buildForm(m); regenerate();
+  thumbQ = []; initViewer(); if (!raf) loop(); state.refit = true; resize(); traeGrupo(m); buildForm(m); regenerate();
 }
 
 /* ---------- miniaturas (vista superior, baja resolución) ---------- */
@@ -543,7 +548,7 @@ async function deGuardado(x) { if (Array.isArray(x)) return Promise.all(x.map(de
 async function guardarDiseno() {
   const m = state.model; if (!m) return; const v = vals(m);
   const datos = { app: 'Taller 3D', version: 1, modelo: m.id, nombre: m.name, fecha: new Date().toISOString(), valores: aGuardar(v), colores: state.colors[m.id] || {} };
-  const tag = String(v.texto || v.nombre || v.usuario || v.letra || '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 24);
+  const tag = String(v.texto || v.nombre || v.nombre1 || v.usuario || v.letra || '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 24);
   $('#dl-msg').textContent = await saveFile(m.id + (tag ? '-' + tag : '') + '.t3d.json', new Blob([JSON.stringify(datos)], { type: 'application/json' })) + ' Ábrelo otro día con «Abrir diseño».';
 }
 async function abrirDiseno(file) {

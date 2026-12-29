@@ -6,7 +6,7 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 
 ## Qué incluye
 
-- **193 modelos** en 20 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, chapas, para colorear y oficina.
+- **209 modelos** en 21 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, chapas, para colorear y oficina.
 - **Vista previa 3D** que se actualiza mientras editas. El cálculo va en segundo plano (Web Worker), así que la página no se congela con los modelos pesados.
 - **Descarga en STL y 3MF**. El 3MF lleva cada color como una pieza separada, para imprimir multicolor (AMS/MMU) o hacer cambios de filamento. El STL une todas las piezas en un único sólido cerrado.
 - **Geometría 3D real con [Manifold](https://github.com/elalish/manifold)** (WebAssembly): uniones y restas de sólidos que siempre dan mallas válidas. El abrelatas, por ejemplo, es una sola pieza con la ranura restada en 3D.
@@ -39,6 +39,15 @@ Fotos en relieve que se ven al encender la luz.
 **Ajustes de impresión:** el proyecto de Bambu lleva las piezas con foto con todo paredes (en vez de relleno en zigzag) y velocidad baja, solo en esas piezas. Con el perfil normal, los bordes finos vibran y se deshacen en la parte alta.
 
 **Prueba de encaje:** una casilla saca solo la pieza que encaja en la luz o en el soporte, para probarla antes de imprimir todo.
+
+## San Valentín y parejas
+
+16 regalos a juego con dos nombres y una segunda línea. Los nombres, el estilo y los colores que eliges en uno pasan a los demás al abrirlos (mientras no recargues la página):
+
+- **Regalos:** corazón, llavero, corazón partido en dos llaveros, cartel de pie, letrero LOVE (con la palabra que quieras; `♥` es un corazón), cuatro marcos de foto, portavelas para velas LED, calendario con un corazón en vuestro día (11 idiomas), flor eterna, candado, caja de razones con tapa corredera, vales y cartel con QR.
+- **Estilo:** 30 estilos, 14 formas, 36 dibujos propios (o tu logo), 11 fondos y adornos de esquina, 3 líneas de borde y 16 juegos de colores. La letra se ajusta sola a lo máximo que cabe en cada forma.
+- **Marcos de foto:** para 54 × 86 mm, 6 × 9, 9 × 13, 10 × 15 cm u otra medida. La foto va en una bandeja con cuatro patas que entran por detrás.
+- **Impresión:** con AMS, con una boquilla (un cambio de filamento, y la nota dice en qué capa) o en piezas sueltas, una placa por color, que se encajan en sus huecos. Los vales y el QR no salen en piezas sueltas.
 
 ## Adornos con nombre
 
