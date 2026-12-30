@@ -92,6 +92,17 @@ def main():
         mal = page.evaluate("""async () => { await Promise.all(K.FONTS.map(f => K.loadFont(f))); const mal = []; for (const m of Object.values(CAT.MODELS)) if (m.params.some(p => p.type === 'sitio')) { try { const o = CAT.sitio(m.id, __T3D.defaults(m), 300); if (!K.count(o.S)) mal.push(m.id + ' vacío'); if (o.els.some(e => !e.no && (!isFinite(e.x) || !isFinite(e.y)))) mal.push(m.id + ' texto sin sitio'); } catch (e) { mal.push(m.id + ': ' + e.message); } } return mal; }""")
         print('colocar a mano:', mal or 'ok')
         if mal: fails.append(('colocar', mal))
+        # ideas de mensajes: cada una rellena sus campos y el selector vuelve a su sitio
+        mal = page.evaluate("""() => { const mal = []; for (const m of Object.values(CAT.MODELS)) { const p = m.params.find(q => q.k === 'ideaM'); if (!p) continue; for (const k of Object.keys(p.opts)) if (k !== 'mias') { const v = __T3D.defaults(m); v.ideaM = k; const ks = p.alCambiar(v); if (v.ideaM !== 'mias' || ks.length < 2 || ks.some(q => !m.params.some(z => z.k === q) || !String(v[q]).trim())) mal.push(m.id + ' ' + k); } } return mal; }""")
+        print('ideas de mensajes:', mal or 'ok')
+        if mal: fails.append(('ideas de mensajes', mal))
+        # deshacer y rehacer desde el editor de textos, ampliado
+        page.evaluate("() => { location.hash = '#m-amor-corazon'; }"); page.wait_for_timeout(2500); SIT = "() => JSON.stringify(__T3D.vals(CAT.MODELS['amor-corazon']).sitio)"
+        page.locator('.st summary').click(); page.wait_for_timeout(1500); page.locator('.st .st-gr').click(); page.locator('.st .btnrow button', has_text='＋ Texto').click(); page.wait_for_timeout(1500); d1 = page.evaluate(SIT)
+        page.locator('.st .h-des').click(); page.wait_for_timeout(1000); d2 = page.evaluate(SIT); page.locator('.st .h-reh').click(); page.wait_for_timeout(1000); d3 = page.evaluate(SIT); d4 = page.locator('.st.grande').count()
+        print('deshacer y rehacer:', 'ok' if 'Hola' in d1 and d2 == '{}' and d3 == d1 and d4 else [d1, d2, d3, d4])
+        if not ('Hola' in d1 and d2 == '{}' and d3 == d1 and d4): fails.append(('deshacer', [d1, d2, d3, d4]))
+        page.locator('.st .st-gr').click(); page.locator('.st .h-des').click(); page.wait_for_timeout(600)
         # nombre unido en letra incrustada y lámpara (no es lo de por defecto)
         extra = page.evaluate("""async () => { const E = __T3D.Engine, out = [];
           for (const [id, ov] of [['lamp-litofania', { tipo: 'C', orejas: false }],
@@ -107,6 +118,8 @@ def main():
             ['rec-ll-chapa', { fechaF: 'iso', sitio: { t0: { s: 70, dy: -1, c: 3 } } }], ['rec-ll-sol-luna', { uno: true, sitio: { t0: { g: 30, dx: 2 } } }], ['rec-ll-sitio', { espacio: 20, sitio: { t0: { g: 12 } } }],
             ['amor-corazon', { impresion: 'uno', sitio: { a0_0: { g: -15, dx: -12 }, a0_1: { no: true } } }], ['amor-partido', { sitio: { a1_0: { f: 'bebas', dy: 4, c: 3 } } }], ['amor-love', { espacio: 10, sitio: { a0_0: { s: 80 } } }], ['amor-caja', { impresion: 'uno' }],
             ['reg-piezas', { sitio: { f0_0: { dy: 4, c: 3 } } }], ['reg-caja-corazon', { espacio: 10, sitio: { f0_1: { g: 20, s: 80 } } }], ['reg-libro', { uno: true }], ['reg-tres', { uno: true }],
+            ['reg-anillo', { corazoncito: true, simbolo: 'luna', formaC: 'redonda', ver: 'cerrada' }], ['reg-anillo', { corazoncito: true, simbolo: 'gato', tapa: '' }], ['reg-caja-llavero', { corazoncito: true, simbolo: 'estrella', tamSim: 80 }], ['reg-tarjetero', { simbolo: 'flor', giroSim: 20 }], ['reg-libro', { corazoncito: true, simbolo: 'huella' }],
+            ['reg-clase', { simbolo: 'estrella' }], ['reg-clase', { simbolo: 'dino', letra: false }], ['reg-clase', { simbolo: 'cohete', saca: false }], ['reg-clase', { tamSim: 80, giroSim: -15 }],
             ['rec-marco-corazon', { foto: 'c7' }], ['rec-marcapaginas', { arriba: 'hueco', punta: 'redonda', lista: 'Ane\\nJon\\nLeire' }], ['rec-caja-vales', { frases: 'uno', ver: 'cerrada' }], ['rec-caja-razones', { ver: 'abierta', guarda: 'argolla' }], ['rec-junto-palabra', { palabra: 'TE ♥' }], ['rec-ll-corazon', { lista: 'Ana\\nLuis' }], ['rec-caja-bote', { ancho: 60 }], ['reg-platito', { borde: 'canal' }],
             ['reg-caja-corazon', { dibTapa: 'lunares', costados: 'corazones' }], ['reg-caja-corazon', { dibTapa: 'rayas', costados: 'lunares' }], ['reg-bombones', { bandeja: false }], ['reg-mas', { simbolo: 'luna' }], ['reg-clic-amor', { simbolo: 'estrella', tamSim: 70, giroSim: 20 }],
             ['amor-corazon', { sitio: { a0_0: { cv: 5, al: 1 }, mas: [{ t: 'txt', texto: 'para siempre', x: 0, y: 24, h: 6, cv: -4, g: 0 }, { t: 'txt', texto: '🐱', x: 22, y: -26, h: 12, g: 0 }, { t: 'dib', k: 'osito', x: -24, y: -26, h: 16, g: -10, al: 1.5, esp: true }, { t: 'dib', k: 'propio', x: 20, y: 0, h: 12, g: 30 }, { t: 'lin', x: -14, y: 30, x2: 14, y2: 30, cv: 2, gr: 1.4, c: 3, tras: true }] } }], ['amor-llavero', { impresion: 'una', sitio: { mas: [{ t: 'cor', x: 14, y: -8, h: 5, g: 0, al: 1 }] } }], ['amor-love', { impresion: 'uno', sitio: { mas: [{ t: 'cor', x: 0, y: -38, h: 10, g: 0, al: 1 }] } }], ['amor-cartel', { impresion: 'sueltas', sitio: { mas: [{ t: 'cor', x: -40, y: 30, h: 12, g: 15 }] } }],
