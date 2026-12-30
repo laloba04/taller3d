@@ -92,8 +92,11 @@ function frame(W, H, opt = {}) {
   const F = { w, h, res, W: w / res, H: h / res, n: w * h };
   F.canvas = () => { const c = mkCanvas(w, h); const ctx = c.getContext('2d', { willReadFrequently: true }); return { c, ctx }; };
   F.fromCanvas = (ctx) => { const d = ctx.getImageData(0, 0, w, h).data; const m = new Uint8Array(w * h); for (let i = 0, k = 3; i < m.length; i++, k += 4) m[i] = d[k] > 127 ? 1 : 0; clearBorder(F, m); return m; };
+  /* lo que se dibuja dentro de con(T, fn) sale con la transformación T = [a, b, c, d, x, y], en mm desde el centro */
+  F.T = null; const pasa = (c, e) => { if (F.T) c.transform(F.T[0], F.T[1], F.T[2], F.T[3], F.T[4] * e, F.T[5] * e); };
+  F.con = (T, fn) => { const v = F.T; F.T = v && T ? [v[0] * T[0] + v[2] * T[1], v[1] * T[0] + v[3] * T[1], v[0] * T[2] + v[2] * T[3], v[1] * T[2] + v[3] * T[3], v[0] * T[4] + v[2] * T[5] + v[4], v[1] * T[4] + v[3] * T[5] + v[5]] : T || v; try { return fn(); } finally { F.T = v; } };
   /* dibujo libre en mm */
-  F.draw = (fn) => { const { ctx } = F.canvas(); ctx.setTransform(res, 0, 0, res, w / 2, h / 2); ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; fn(ctx); return F.fromCanvas(ctx); };
+  F.draw = (fn) => { const { ctx } = F.canvas(); ctx.setTransform(res, 0, 0, res, w / 2, h / 2); pasa(ctx, 1); ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; fn(ctx); return F.fromCanvas(ctx); };
   F.blank = () => new Uint8Array(w * h);
   F.disk = (x, y, r) => F.draw(c => { c.beginPath(); c.arc(x, y, Math.max(r, 0.01), 0, Math.PI * 2); c.fill(); });
   F.rect = (x0, y0, x1, y1, r = 0) => F.draw(c => { roundRect(c, Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), r); c.fill(); });
@@ -103,7 +106,7 @@ function frame(W, H, opt = {}) {
   F.text = (lines, f, size, cx = 0, cy = 0, o = {}) => {
     const lh = o.lh || 1.15; const m = measure(lines, f, lh);
     const { ctx } = F.canvas(); const px = size * res;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); if (F.T) { ctx.translate(w / 2, h / 2); pasa(ctx, res); ctx.translate(-w / 2, -h / 2); }
     const pcx = w / 2 + cx * res, pcy = h / 2 + cy * res;
     if (o.mirror) { ctx.translate(pcx, 0); ctx.scale(-1, 1); ctx.translate(-pcx, 0); }
     if (o.rot) { ctx.translate(pcx, pcy); ctx.rotate(o.rot); ctx.translate(-pcx, -pcy); }
@@ -123,8 +126,8 @@ function frame(W, H, opt = {}) {
   };
   /* texto en arco: centro (cx,cy), radio r a la línea base; arriba (top) o abajo */
   F.arcText = (text, f, size, cx, cy, r, bottom = false) => {
-    const { ctx } = F.canvas(); ctx.setTransform(res, 0, 0, res, w / 2, h / 2);
-    ctx.font = fontStr(f, size); ctx.textAlign = 'center'; ctx.textBaseline = bottom ? 'top' : 'alphabetic';
+    const { ctx } = F.canvas(); ctx.setTransform(res, 0, 0, res, w / 2, h / 2); pasa(ctx, 1);
+    ctx.font = fontStr(f, size); ctx.textAlign = 'center'; ctx.textBaseline = bottom === true ? 'top' : 'alphabetic';
     const chars = [...text]; const ws = chars.map(ch => ctx.measureText(ch).width * 1.04);
     const total = ws.reduce((a, b) => a + b, 0) / r;
     let ang = bottom ? Math.PI / 2 + total / 2 : -Math.PI / 2 - total / 2;

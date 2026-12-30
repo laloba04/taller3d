@@ -73,6 +73,7 @@ Piezas de pie, con su peana, para la estantería, marcos de foto, cajas, parejas
 - **Esculturas:** torre retorcida, corazón de almohada, corazón tallado, dos corazones apoyados, el abrazo, corazones cruzados, corazón de cinta, corazón colgante, túnel, capas, infinito para dos, árbol, jarrón y piedras en equilibrio. Se montan clavando las piezas en su base; el corazón de almohada y el tallado van en dos mitades con pasadores.
 - **Siluetas:** manos cogidas, promesa de meñique, manos entrelazadas, primer beso, en brazos, baile de boda, abrazo en un corazón, luz de luna, perfiles, abrazo infinito, la pregunta, juntos, paseo, corazón con nombres, iniciales, una palabra, tú y yo, aniversario y **tu propio dibujo** (SVG, PNG o JPG). Se imprimen tumbadas, de una pieza, y entran en la ranura de su peana. El grosor de la línea se ajusta.
 - **Tarjetas:** romántica, pintada con ceras, carta de amor y corazón con nombres. Con los textos en relieve, a ras (AMS) o grabados.
+- **Colocar los textos a mano:** en las piezas de pie, los marcos, las siluetas y las tarjetas se arrastra cada texto sobre el dibujo, se gira y se cambia de tamaño, de letra y de color. También se añaden textos, corazones y líneas. En las tarjetas cada texto va en relieve, a ras o grabado.
 - **Llaveros:** sol y luna, yin y yang, infinito, latido, letra y corazón, nuestro sitio, entrada, chapa de identidad, vinilo, casete, sobre, flecha de Cupido, aguacates, cartas, café y dos corazones.
 - La peana llega siempre bajo el centro de peso, y si un dibujo tiene trozos sueltos se unen solos.
 
