@@ -67,12 +67,15 @@ async function loadFont(f) {
 }
 
 const mctx = mkCanvas(8, 8).getContext('2d');
+/* separación extra entre letras, en partes del cuerpo: vale para todo lo que se mide o se escribe dentro de separa(x, fn) */
+let SEP = 0; function separa(x, fn) { const v = SEP; SEP = x || 0; try { return fn(); } finally { SEP = v; } }
+const letras = (t, f) => { const a = avances(t, f); return [...t].map((ch, i) => [ch, a[i] + SEP * i]); };
 /* mide un bloque de líneas; resultados por 1 mm de cuerpo de letra */
 function measure(lines, f, lh = 1.15) {
   lines = (Array.isArray(lines) ? lines : [lines]).filter(t => t !== '' && t != null);
   if (!lines.length) lines = [' '];
   mctx.font = fontStr(f, 200); mctx.textBaseline = 'alphabetic'; mctx.textAlign = 'left';
-  const L = lines.map((t, k) => { const m = mctx.measureText(t); return { t, l: m.actualBoundingBoxLeft, r: m.actualBoundingBoxRight, a: m.actualBoundingBoxAscent, d: m.actualBoundingBoxDescent, b: k * lh * 200 }; });
+  const L = lines.map((t, k) => { const m = mctx.measureText(t), x = SEP * 200 * ([...t].length - 1); return { t, l: m.actualBoundingBoxLeft, r: m.actualBoundingBoxRight + x, a: m.actualBoundingBoxAscent, d: m.actualBoundingBoxDescent, b: k * lh * 200 }; });
   let top = Infinity, bot = -Infinity, w = 0;
   for (const s of L) { top = Math.min(top, s.b - s.a); bot = Math.max(bot, s.b + s.d); w = Math.max(w, s.l + s.r); }
   const u = 1 / 200;
@@ -83,10 +86,11 @@ function avances(t, f) { mctx.font = fontStr(f, 200); const c = [...t]; return c
 function fitSize(lines, f, maxW, maxH, lh) { const m = measure(lines, f, lh); return Math.min(maxW / m.w, maxH ? maxH / m.h : Infinity); }
 
 /* ---------- marco de trabajo (rejilla de píxeles en mm, origen en el centro, y hacia abajo) ---------- */
+let TOPE = Infinity;
 function frame(W, H, opt = {}) {
   const margin = opt.margin ?? 6;
   W += 2 * margin; H += 2 * margin;
-  const maxPx = opt.maxPx || QUALITY.maxPx;
+  const maxPx = Math.min(opt.maxPx || QUALITY.maxPx, opt.pleno ? Infinity : TOPE);
   const res = Math.min(opt.res || QUALITY.res, maxPx / Math.max(W, H));
   const w = Math.ceil(W * res), h = Math.ceil(H * res);
   const F = { w, h, res, W: w / res, H: h / res, n: w * h };
@@ -119,8 +123,8 @@ function frame(W, H, opt = {}) {
       else if (o.align === 'right') x = pcx + m.w * px / 2 - s.r * px;
       else x = pcx - (s.r - s.l) * px / 2;
       const y = pcy + (s.b - mid) * px;
-      ctx.fillText(s.t, x, y);
-      if (o.bold) { ctx.lineWidth = o.bold * res; ctx.lineJoin = 'round'; ctx.strokeText(s.t, x, y); }
+      if (o.bold) { ctx.lineWidth = o.bold * res; ctx.lineJoin = 'round'; }
+      for (const [t, d] of SEP ? letras(s.t, f) : [[s.t, 0]]) { ctx.fillText(t, x + d * px, y); if (o.bold) ctx.strokeText(t, x + d * px, y); }
     }
     return F.fromCanvas(ctx);
   };
@@ -128,7 +132,7 @@ function frame(W, H, opt = {}) {
   F.arcText = (text, f, size, cx, cy, r, bottom = false) => {
     const { ctx } = F.canvas(); ctx.setTransform(res, 0, 0, res, w / 2, h / 2); pasa(ctx, 1);
     ctx.font = fontStr(f, size); ctx.textAlign = 'center'; ctx.textBaseline = bottom === true ? 'top' : 'alphabetic';
-    const chars = [...text]; const ws = chars.map(ch => ctx.measureText(ch).width * 1.04);
+    const chars = [...text]; const ws = chars.map(ch => ctx.measureText(ch).width * 1.04 + SEP * size);
     const total = ws.reduce((a, b) => a + b, 0) / r;
     let ang = bottom ? Math.PI / 2 + total / 2 : -Math.PI / 2 - total / 2;
     chars.forEach((ch, i) => {
@@ -625,6 +629,12 @@ function checkMesh(mesh) {
   try { const s = meshSolid(mesh); return { ok: s.status() === 'NoError' && !s.isEmpty(), status: s.status(), vol: s.volume(), genus: s.genus(), tris: s.numTri() }; }
   catch (e) { return { ok: false, status: String(e.message || e) }; }
 }
+/* pasada en seco, para las vistas previas: las rejillas no pasan de px píxeles y los sólidos no se calculan (cualquier operación devuelve otra pieza vacía) */
+function seco(px, fn) {
+  const nada = new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : nada, apply: () => nada, construct: () => nada }), malla = () => ({ pos: [], idx: [] }), v = {}, O = this;
+  const s = { hasCSG: () => true, mf: () => nada, maskHeightMesh: malla, solidMesh: malla, meshFromMasksOk: malla }; for (const k of ['keep', 'maskSolid', 'meshSolid', 'union', 'subtract', 'intersect']) s[k] = () => nada;
+  for (const k in s) { v[k] = O[k]; O[k] = s[k]; } TOPE = px; try { return fn(); } finally { Object.assign(O, v); TOPE = Infinity; }
+}
 /* une todas las piezas en un único sólido válido (para el STL); null si alguna pieza no es cerrada */
 function unionMeshes(meshes) {
   if (!MF) return null;
@@ -770,7 +780,7 @@ function demoImage(kind = 'dibujo') {
   return c;
 }
 
-return { IS_DOM, canvas: mkCanvas, setFontSource, useManifold, hasCSG, csgFree, mf: () => MF, keep, maskSolid, meshSolid, union, subtract, intersect, solidMesh, checkMesh, unionMeshes, renderThumb,
+return { IS_DOM, canvas: mkCanvas, setFontSource, useManifold, hasCSG, csgFree, mf: () => MF, keep, maskSolid, meshSolid, union, subtract, intersect, solidMesh, seco, separa, checkMesh, unionMeshes, renderThumb,
   traceLoops, makeQR, tube, threadProfile, shell, maskHeightMesh, translateMesh, mergeMeshes, signedDist, level, MESH_WARN, setQuality, QUALITY, FONTS, font, fontStr, avances, loadFont, measure, fitSize, frame, or, and, sub, inv, count, edt, dilate, erode, close, open, outline, ring, fillHoles, bbox, extreme, shift, mirrorTo, components,
   SHAPES, shapePath, PATTERNS, snowflake, wifiIcon, star, regPoly, roundRect, extrude, maskToMesh, meshFromMasks, meshFromMasksOk, fixOrientation, lathe, heightMesh, newMesh, toSTL, to3MF, agrupar, demoImage, rng };
 })();
