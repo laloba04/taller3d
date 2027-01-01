@@ -91,6 +91,7 @@ button{font:inherit;cursor:pointer}
 .card{position:relative}
 .fav{position:absolute;top:8px;right:8px;z-index:2;width:30px;height:30px;border-radius:50%;border:none;background:rgba(255,255,255,.92);font-size:15px;line-height:30px;cursor:pointer;color:#c03a5b}
 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
+.gal-head{margin-top:44px}.gal-head h2{margin:0;font-size:26px}#cat-galeria .chips{margin:6px 0 18px}#enlace input{width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--line);font:inherit;font-size:12.5px;margin-top:8px}.aviso-enlace{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;max-width:min(520px,92vw);background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.25);padding:14px 16px;display:flex;gap:12px;align-items:center;font-size:14px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;color:var(--ink)}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .tools{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}

@@ -61,6 +61,7 @@ async function saveFile(name, blob) {
 /* ---------- navegación ---------- */
 function route() {
   const h = location.hash.slice(1); setNav(h);
+  if (h.startsWith('ver-')) return abreEnlace(h.slice(4));
   if (h.startsWith('m-') && MODELS[h.slice(2)] && !MODELS[h.slice(2)].soon) return openModel(h.slice(2));
   const c = CATEGORIES.find(c => c.id === h); if (c) return openCat(c);
   if (h === 'modelos') return openAll(); if (h === 'favoritos') return openFav(); if (h === 'herramientas') return openTools();
@@ -128,7 +129,7 @@ function openCat(c) {
   state.cat = c; show('view-cat'); crumbs(c.hidden ? [{ label: 'Inicio', href: '#inicio' }, { label: 'Herramientas', href: '#herramientas' }, { label: c.name }] : [{ label: 'Inicio', href: '#inicio' }, { label: c.name }]); stopViewer();
   $('#cat-title').textContent = c.name; $('#cat-desc').textContent = c.desc; $('#cat-count').textContent = c.models.length + ' modelos';
   const g = $('#cat-models'); g.innerHTML = ''; c.models.forEach(id => g.append(modelCard(MODELS[id])));
-  queueThumbs(g);
+  queueThumbs(g); galeria(c);
 }
 function modelCard(m) {
   if (m.soon) return el('div', { class: 'card soon' }, el('div', { class: 'thumb' }, '⏳'), el('div', { class: 't' }, el('b', {}, m.name), el('span', {}, 'Necesita geometría esculpida; no incluido aún.')));
@@ -691,7 +692,7 @@ function openModel(id) {
   const m = MODELS[id]; if (state.model !== m) seg = sel = 0; state.model = m; show('view-editor');
   const c = state.cat && state.cat.models.includes(id) ? state.cat : CATEGORIES.find(c => c.models.includes(id));
   crumbs([{ label: 'Inicio', href: '#inicio' }, { label: c.name, href: '#' + c.id }, { label: m.name }]);
-  $('#m-title').textContent = m.name; $('#m-desc').textContent = m.desc; $('#dl-msg').textContent = ''; $('#m-fallo').href = '#mejoras-' + id;
+  $('#m-title').textContent = m.name; $('#m-desc').textContent = m.desc; $('#dl-msg').textContent = ''; $('#m-fallo').href = '#mejoras-' + id; $('#enlace').classList.add('hidden');
   thumbQ = []; initViewer(); luces(!!m.muestras); if (!raf) loop(); state.refit = true; resize(); traeGrupo(m); buildForm(m); regenerate();
 }
 
@@ -709,6 +710,45 @@ function makeThumb(m) { return Engine.thumb(m, defaults(m)); }
 
 $('#btn-dl').addEventListener('click', download);
 
+/* ---------- diseños hechos y enlaces para compartir ---------- */
+/* abre un modelo con unos valores dados; lo que no venga queda como de fábrica */
+function ponDiseno(m, valores, colores = {}) { const base = defaults(m); for (const p of m.params) if (p.k in valores) base[p.k] = valores[p.k]; state.values[m.id] = base; state.colors[m.id] = colores; delete state.offsets[m.id]; if (m.grupo) delete compartido[m.grupo]; if (location.hash === '#m-' + m.id) openModel(m.id); else location.hash = '#m-' + m.id; }
+let galTema = null; const galMini = new Map(); let galTurno = 0;
+function galeria(c) {
+  const caja = $('#cat-galeria'); caja.innerHTML = ''; const G = c.id === 'cortadores' ? CAT.CORT_GAL : []; caja.classList.toggle('hidden', !G.length); if (!G.length) return;
+  const chips = el('div', { class: 'chips' }), g = el('section', { class: 'grid models' }); galTema = galTema || 'navidad';
+  const pinta = async () => { const n = ++galTurno; chips.innerHTML = ''; for (const [k, t] of Object.entries(CAT.CORT_GAL_TEMA)) { const b = el('button', { type: 'button', class: 'chip' + (k === galTema ? ' on' : '') }, t); b.addEventListener('click', () => { galTema = k; pinta(); }); chips.append(b); }
+    g.innerHTML = ''; const L = G.map((d, i) => [d, i]).filter(([d]) => d[1] === galTema), cajas = L.map(([d, i]) => { const th = el('div', { class: 'thumb' }, '…'), a = el('a', { class: 'card', href: '#m-' + d[2] }, th, el('div', { class: 't' }, el('b', {}, d[0]), el('span', {}, MODELS[d[2]].name))); a.addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.button) return; e.preventDefault(); ponDiseno(MODELS[d[2]], d[3]); }); g.append(a); return [th, d, i]; });
+    while (thumbBusy && n === galTurno) await new Promise(r => setTimeout(r, 200));   /* primero las de los modelos */
+    for (const [th, d, i] of cajas) { if (n !== galTurno || !th.isConnected || $('#view-cat').classList.contains('hidden')) return; try { if (!galMini.has(i)) galMini.set(i, await Engine.thumb(MODELS[d[2]], { ...defaults(MODELS[d[2]]), ...d[3] })); const cv = el('canvas', { width: 240, height: 180 }); cv.getContext('2d').drawImage(galMini.get(i), 0, 0); th.innerHTML = ''; th.append(cv); } catch (e) { console.warn('diseño', d[0], e); th.textContent = '🧩'; } } };
+  caja.append(el('div', { class: 'cat-head gal-head' }, el('h2', {}, 'Diseños listos para abrir'), el('p', {}, 'Abre uno y cámbialo a tu gusto: el tamaño, el nombre o el dibujo.')), chips, g); pinta();
+}
+/* enlace: lleva dentro el modelo y solo lo que se ha cambiado. No pasa por ningún servidor: va detrás de la almohadilla. Las imágenes subidas no caben */
+const b64 = u => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, deB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const pasa = async (u, x) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(x)).arrayBuffer());
+async function hazEnlace(m) {
+  const v = vals(m), d = defaults(m), o = {}; let fotos = 0; const sinImg = x => { if (esImg(x)) return undefined; if (Array.isArray(x)) return x.filter(q => { const f = q && typeof q === 'object' && Object.values(q).some(esImg); if (f) fotos++; return !f; }).map(sinImg); if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).filter(([, y]) => !esImg(y)).map(([k, y]) => [k, sinImg(y)])); return x; };
+  for (const p of m.params) { if (p.type === 'img') { if (v[p.k] !== d[p.k] && (!p.show || p.show(v))) fotos++; continue; } if (p.type === 'lienzo') { if ((v[p.k] || []).some(l => l.img && l.img !== demo('foto'))) fotos++; continue; } if (huellaV(v[p.k]) !== huellaV(d[p.k])) o[p.k] = sinImg(v[p.k]); }
+  const c = state.colors[m.id] || {}, t = new TextEncoder().encode(JSON.stringify([m.id, o, ...(Object.keys(c).length ? [c] : [])]));
+  let q; try { q = 'z' + b64(await pasa(t, new CompressionStream('deflate-raw'))); } catch (e) { q = 'j' + b64(t); } return { url: location.origin + location.pathname + '#ver-' + q, fotos };
+}
+/* lo que llega en un enlace no es de fiar: cada ajuste se comprueba contra lo que admite el modelo */
+function limpiaEnlace(m, o) {
+  const num = (x, a, b) => Number.isFinite(+x) ? Math.max(a, Math.min(b, +x)) : undefined, txt = (x, n = 400) => typeof x === 'string' ? x.slice(0, n) : undefined, out = {};
+  const suelto = (x, h = 0) => typeof x === 'number' ? num(x, -5000, 5000) : typeof x === 'boolean' ? x : typeof x === 'string' ? x.slice(0, 200) : h > 5 || !x ? undefined : Array.isArray(x) ? x.slice(0, 400).map(y => suelto(y, h + 1)).filter(y => y !== undefined) : typeof x === 'object' ? Object.fromEntries(Object.entries(x).slice(0, 80).filter(([k]) => /^\w{1,40}$/.test(k) && k !== '__proto__').map(([k, y]) => [k, suelto(y, h + 1)]).filter(([, y]) => y !== undefined)) : undefined;
+  const cosa = q => { const r = suelto(q); if (!r || !['dib', 'form', 'txt', 'trazo'].includes(r.t)) return null; for (const k of ['x', 'y', 'g', 's', 'gr', 'w', 'h']) if (k in r) { r[k] = num(r[k], k === 'x' || k === 'y' || k === 'g' ? -400 : 0.1, 600); if (r[k] === undefined) return null; } if (r.t === 'form' && !(Object.hasOwn(K.SHAPES, r.k) && r.w && r.h) || r.t === 'dib' && !Object.hasOwn(CAT.CORT_NOM, r.k)) return null; if (r.t === 'txt' && (typeof r.texto !== 'string' || r.f && !K.FONTS.some(f => f.id === r.f))) return null; if (r.t === 'trazo') { if (!Array.isArray(r.pts) || !r.pts.length || !r.pts.every(a => Array.isArray(a) && a.length === 2 && a.every(Number.isFinite))) return null; } return r; };
+  for (const p of m.params) { if (!o || !Object.hasOwn(o, p.k)) continue; const x = o[p.k]; let y; if (p.type === 'num') y = num(x, p.min, p.max); else if (p.type === 'sel') y = Object.hasOwn(p.opts, String(x)) ? numVal(p, String(x)) : undefined; else if (p.type === 'chk') y = !!x; else if (p.type === 'font') y = K.FONTS.some(f => f.id === x) ? x : undefined; else if (p.type === 'text' || p.type === 'area') y = txt(x, 2000); else if (p.type === 'fecha') y = /^\d{4}-\d\d-\d\d$/.test(x) ? x : undefined; else if (p.type === 'mano') y = Array.isArray(x) ? x.slice(0, 150).map(cosa).filter(Boolean) : undefined; else if (p.type === 'sitio') y = x && typeof x === 'object' && !Array.isArray(x) ? suelto(x) : undefined; if (y !== undefined) out[p.k] = y; } return out;
+}
+async function abreEnlace(s) {
+  try { let u = deB64(s.slice(1)); if (s[0] === 'z') u = await pasa(u, new DecompressionStream('deflate-raw')); if (u.length > 400000) throw new Error('demasiado grande'); const [id, o, c] = JSON.parse(new TextDecoder().decode(u)), m = Object.hasOwn(MODELS, id) ? MODELS[id] : null; if (!m || m.soon) throw new Error('modelo desconocido');
+    const col = {}; for (const [k, x] of Object.entries(c || {}).slice(0, 60)) if (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x)) col[k.slice(0, 80)] = x; history.replaceState(null, '', '#m-' + id); ponDiseno(m, limpiaEnlace(m, o), col); $('#dl-msg').textContent = 'Diseño abierto desde un enlace. Cámbialo sin miedo: el original no se toca.';
+  } catch (e) { console.warn('enlace', e); history.replaceState(null, '', '#inicio'); openHome(); alert2('Ese enlace está cortado o no es de un diseño de Taller 3D. Pide que te lo manden otra vez.'); }
+}
+function alert2(t) { const d = el('div', { class: 'aviso-enlace', role: 'alert' }, t, el('button', { type: 'button', class: 'ghost' }, 'Vale')); d.querySelector('button').addEventListener('click', () => d.remove()); document.body.append(d); }
+async function compartir() {
+  const m = state.model; if (!m) return; const { url, fotos } = await hazEnlace(m), caja = $('#enlace'); caja.innerHTML = ''; const i = el('input', { type: 'text', readonly: '', 'aria-label': 'Enlace del diseño' }); i.value = url; i.addEventListener('focus', () => i.select()); let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { }
+  caja.append(i, el('p', { class: 'muted small' }, (ok ? 'Enlace copiado: pégalo donde quieras. ' : 'Copia este enlace y pégalo donde quieras. ') + 'Quien lo abra verá este diseño y podrá cambiar su copia.' + (fotos ? ' Ojo: las imágenes que has subido no van en el enlace. Para eso usa «Guardar diseño».' : ''))); caja.classList.remove('hidden'); if (!ok) i.focus();
+}
 /* ---------- guardar y abrir el diseño ----------
    Un archivo .t3d.json con el modelo, todos los valores (capas, textos, ajustes) y los colores; las imágenes van dentro. */
 var esImg = x => x && typeof x === 'object' && ((typeof HTMLImageElement !== 'undefined' && x instanceof HTMLImageElement) || (typeof HTMLCanvasElement !== 'undefined' && x instanceof HTMLCanvasElement) || (typeof ImageBitmap !== 'undefined' && x instanceof ImageBitmap));
@@ -730,12 +770,12 @@ async function abrirDiseno(file) {
     if (d && d.modelo === 'lamp-litofania' && d.valores) d.modelo = CAT.LITO.modelo[d.valores.tipo] || d.modelo; const m = MODELS[d && d.modelo];
     if (!d || d.app !== 'Taller 3D' || !m) throw new Error('no es un diseño de Taller 3D');
     const v = await deGuardado(d.valores || {}); const base = defaults(m); for (const p of m.params) if (p.k in v) base[p.k] = v[p.k]; 
-    state.values[m.id] = base; state.colors[m.id] = d.colores || {}; delete state.offsets[m.id];
+    state.values[m.id] = base; state.colors[m.id] = d.colores || {}; delete state.offsets[m.id]; if (m.grupo) delete compartido[m.grupo];
     if (location.hash === '#m-' + m.id) openModel(m.id); else location.hash = '#m-' + m.id;
     $('#dl-msg').textContent = 'Diseño abierto: ' + m.name + '.';
   } catch (e) { console.error(e); showErr('No se ha podido abrir el diseño: ' + (e.message || e)); }
 }
-$('#btn-guardar').addEventListener('click', guardarDiseno);
+$('#btn-guardar').addEventListener('click', guardarDiseno); $('#btn-enlace').addEventListener('click', compartir);
 $('#btn-deshacer').addEventListener('click', () => mueveHisto(-1)); $('#btn-rehacer').addEventListener('click', () => mueveHisto(1));
 /* ampliar la vista 3D: ocupa toda la ventana hasta pulsar otra vez o Escape */
 const amplia = on => { $('.stage').classList.toggle('amplia', on); $('#btn-ampliar').textContent = on ? '✕ Cerrar' : '⛶ Ampliar'; };

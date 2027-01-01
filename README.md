@@ -13,6 +13,8 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 - **Proyecto de Bambu Studio** en las lámparas de litofanía, los nombres de mesa y los adornos: cada pieza sale en su placa, para la A1 o la P2S, con el relleno al 100 % en las piezas con foto y los soportes activados solo en las que los necesitan.
 - **Deshacer y rehacer** (Ctrl + Z / Ctrl + Y), **guardar y abrir el diseño** en un archivo `.t3d.json` y **Mis medidas** (se guardan en el navegador).
 - **Dibujar a mano** en los cortadores, sellos, plantillas y toppers: lápiz, rectas, puntos, goma, formas, textos, dibujos e imágenes, con masa, líneas que marcan y agujeros.
+- **Diseños listos para abrir** en los cortadores: más de 70, por temas, hechos con 42 dibujos propios.
+- **Compartir un diseño con un enlace**: los ajustes van dentro del propio enlace, sin pasar por un servidor (las imágenes subidas no se incluyen).
 - **Buscador y listado completo** en *Modelos*, con filtro por categoría.
 - **Favoritos**: se guardan en el navegador.
 - **Herramientas**:

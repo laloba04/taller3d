@@ -618,7 +618,7 @@ function meshSolid(mesh) {
   const M = new MF.Mesh({ numProp: 3, vertProperties: Float32Array.from(mesh.pos), triVerts: Uint32Array.from(mesh.idx) }); M.merge();
   return keep(new MF.Manifold(M));
 }
-function union(list) { return keep(MF.Manifold.union(list)); }
+function union(list) { return keep(MF.Manifold.union(list.filter(Boolean))); }   /* una máscara casi vacía no da sólido */
 function subtract(a, ...bs) { let o = a; for (const b of bs) if (b) o = keep(o.subtract(b)); return o; }
 function intersect(a, b) { return keep(a.intersect(b)); }
 function solidMesh(s) { const m = s.getMesh(); const P = m.vertProperties, np = m.numProp, nv = P.length / np; const pos = new Array(nv * 3);
@@ -784,5 +784,5 @@ function demoImage(kind = 'dibujo') {
 
 return { IS_DOM, canvas: mkCanvas, setFontSource, useManifold, hasCSG, csgFree, mf: () => MF, keep, maskSolid, meshSolid, union, subtract, intersect, solidMesh, seco, separa, checkMesh, unionMeshes, renderThumb,
   traceLoops, makeQR, tube, threadProfile, shell, maskHeightMesh, translateMesh, mergeMeshes, signedDist, level, MESH_WARN, setQuality, QUALITY, FONTS, font, fontStr, avances, loadFont, measure, fitSize, frame, or, and, sub, inv, count, edt, dilate, erode, close, open, outline, ring, fillHoles, bbox, extreme, shift, mirrorTo, components,
-  SHAPES, shapePath, PATTERNS, snowflake, wifiIcon, star, regPoly, roundRect, extrude, maskToMesh, meshFromMasks, meshFromMasksOk, fixOrientation, lathe, heightMesh, newMesh, toSTL, to3MF, agrupar, demoImage, imgHasAlpha, rng };
+  SHAPES, shapePath, poly, PATTERNS, snowflake, wifiIcon, star, regPoly, roundRect, extrude, maskToMesh, meshFromMasks, meshFromMasksOk, fixOrientation, lathe, heightMesh, newMesh, toSTL, to3MF, agrupar, demoImage, imgHasAlpha, rng };
 })();
