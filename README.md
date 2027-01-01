@@ -6,7 +6,7 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 
 ## Qué incluye
 
-- **356 modelos** en 24 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores y sellos, letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, regalos de amor, recuerdos de pareja, chapas, para colorear y oficina.
+- **366 modelos** en 24 categorías: llaveros, cumpleaños (toppers y bases de tarta), recuerdos, letras grandes, códigos QR, Navidad, abrelatas, rattan, string art, termoformado, mascotas, lámparas, formas con foto (litofanías), cortadores de galletas (con sello y mango, juegos, sándwich, cake pops, plantillas y rodillos), letreros, nombres de mesa, adornos con nombre, San Valentín y parejas, carteles de bebé, regalos de amor, recuerdos de pareja, chapas, para colorear y oficina.
 - **Vista previa 3D** que se actualiza mientras editas. El cálculo va en segundo plano (Web Worker), así que la página no se congela con los modelos pesados.
 - **Descarga en STL y 3MF**. El 3MF lleva cada color como una pieza separada, para imprimir multicolor (AMS/MMU) o hacer cambios de filamento. El STL une todas las piezas en un único sólido cerrado.
 - **Geometría 3D real con [Manifold](https://github.com/elalish/manifold)** (WebAssembly): uniones y restas de sólidos que siempre dan mallas válidas. El abrelatas, por ejemplo, es una sola pieza con la ranura restada en 3D.

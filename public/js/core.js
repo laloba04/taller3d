@@ -769,6 +769,8 @@ function demoImage(kind = 'dibujo') {
     x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(256, 400, 40, Math.PI, 0); x.rect(216, 400, 80, 70); x.fill(); for (const [a, b] of [[110, 220], [402, 220], [256, 150]]) { x.beginPath(); x.rect(a - 8, b, 16, 26); x.fill(); } x.globalCompositeOperation = 'source-over';
   } else if (kind === 'silueta') {
     x.clearRect(0, 0, 512, 512); x.fillStyle = '#000'; x.beginPath(); shapePath(x, 'conejo', 256, 256, 330, 440); x.fill();
+  } else if (kind === 'sueltos') {
+    x.clearRect(0, 0, 512, 512); x.fillStyle = '#000'; for (const [f, a, b, w] of [['corazon', 130, 130, 190], ['estrella', 380, 130, 210], ['flor', 130, 380, 200], ['nube', 380, 380, 200]]) { x.beginPath(); shapePath(x, f, a, b, w, w * 0.92); x.fill(); } x.globalCompositeOperation = 'destination-out'; for (const [a, b] of [[104, 120], [156, 120], [356, 135], [404, 135], [104, 370], [156, 370], [354, 380], [406, 380]]) { x.beginPath(); x.arc(a, b, 9, 0, 7); x.fill(); } x.globalCompositeOperation = 'source-over';
   } else if (kind === 'logo') {
     x.clearRect(0, 0, 512, 512); x.fillStyle = '#000'; x.beginPath(); poly(x, star(5, 230, 100, 256, 270)); x.fill();
   } else {
@@ -782,5 +784,5 @@ function demoImage(kind = 'dibujo') {
 
 return { IS_DOM, canvas: mkCanvas, setFontSource, useManifold, hasCSG, csgFree, mf: () => MF, keep, maskSolid, meshSolid, union, subtract, intersect, solidMesh, seco, separa, checkMesh, unionMeshes, renderThumb,
   traceLoops, makeQR, tube, threadProfile, shell, maskHeightMesh, translateMesh, mergeMeshes, signedDist, level, MESH_WARN, setQuality, QUALITY, FONTS, font, fontStr, avances, loadFont, measure, fitSize, frame, or, and, sub, inv, count, edt, dilate, erode, close, open, outline, ring, fillHoles, bbox, extreme, shift, mirrorTo, components,
-  SHAPES, shapePath, PATTERNS, snowflake, wifiIcon, star, regPoly, roundRect, extrude, maskToMesh, meshFromMasks, meshFromMasksOk, fixOrientation, lathe, heightMesh, newMesh, toSTL, to3MF, agrupar, demoImage, rng };
+  SHAPES, shapePath, PATTERNS, snowflake, wifiIcon, star, regPoly, roundRect, extrude, maskToMesh, meshFromMasks, meshFromMasksOk, fixOrientation, lathe, heightMesh, newMesh, toSTL, to3MF, agrupar, demoImage, imgHasAlpha, rng };
 })();
