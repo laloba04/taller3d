@@ -761,6 +761,12 @@ async function abreEnlace(s) {
   } catch (e) { console.warn('enlace', e); history.replaceState(null, '', '#inicio'); openHome(); alert2('Ese enlace está cortado o no es de un diseño de Taller 3D. Pide que te lo manden otra vez.'); }
 }
 function alert2(t) { const d = el('div', { class: 'aviso-enlace', role: 'alert' }, t, el('button', { type: 'button', class: 'ghost' }, 'Vale')); d.querySelector('button').addEventListener('click', () => d.remove()); document.body.append(d); }
+/* compartir la web entera: en el móvil abre WhatsApp y demás con el texto puesto; en el ordenador lo copia */
+async function compartirWeb() {
+  const b = $('#btn-web'), url = location.origin + location.pathname, text = 'Mira Taller 3D: eliges un diseño, le pones tu nombre y lo descargas para imprimirlo en 3D. Hay llaveros, toppers, cortadores de galletas, lámparas y regalos. Es gratis y sin registrarse.', movil = navigator.share && matchMedia('(pointer: coarse)').matches;
+  if (movil) { try { await navigator.share({ title: 'Taller 3D', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text + '\n' + url); b.textContent = '✓ Texto y enlace copiados: pégalos donde quieras'; setTimeout(() => { b.textContent = '📣 Compartir Taller 3D'; }, 4000); } catch (e) { alert2(text + ' ' + url); }
+}
 async function compartir() {
   const m = state.model; if (!m) return; const { url, fotos } = await hazEnlace(m), caja = $('#enlace'); caja.innerHTML = ''; const i = el('input', { type: 'text', readonly: '', 'aria-label': 'Enlace del diseño' }); i.value = url; i.addEventListener('focus', () => i.select()); let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { }
   caja.append(i, el('p', { class: 'muted small' }, (ok ? 'Enlace copiado: pégalo donde quieras. ' : 'Copia este enlace y pégalo donde quieras. ') + 'Quien lo abra verá este diseño y podrá cambiar su copia.' + (fotos ? ' Ojo: las imágenes que has subido no van en el enlace. Para eso usa «Guardar diseño».' : ''))); caja.classList.remove('hidden'); if (!ok) i.focus();
@@ -791,7 +797,7 @@ async function abrirDiseno(file) {
     $('#dl-msg').textContent = 'Diseño abierto: ' + m.name + '.';
   } catch (e) { console.error(e); showErr('No se ha podido abrir el diseño: ' + (e.message || e)); }
 }
-$('#btn-guardar').addEventListener('click', guardarDiseno); $('#btn-enlace').addEventListener('click', compartir);
+$('#btn-guardar').addEventListener('click', guardarDiseno); $('#btn-enlace').addEventListener('click', compartir); $('#btn-web').addEventListener('click', compartirWeb);
 $('#btn-deshacer').addEventListener('click', () => mueveHisto(-1)); $('#btn-rehacer').addEventListener('click', () => mueveHisto(1));
 /* ampliar la vista 3D: ocupa toda la ventana hasta pulsar otra vez o Escape */
 const amplia = on => { $('.stage').classList.toggle('amplia', on); $('#btn-ampliar').textContent = on ? '✕ Cerrar' : '⛶ Ampliar'; };

@@ -15,6 +15,7 @@ Personalizador de modelos para impresión 3D. Eliges un modelo, cambias el texto
 - **Dibujar a mano** en los cortadores, sellos, plantillas y toppers, con la hoja vacía o encima de tu imagen: pincel, lápiz, rectas, puntos, goma, formas, textos, dibujos e imágenes, con masa, líneas que marcan y agujeros.
 - **Diseños listos para abrir** en los cortadores: más de 70, por temas, hechos con 42 dibujos propios.
 - **Compartir un diseño con un enlace**: los ajustes van dentro del propio enlace, sin pasar por un servidor (las imágenes subidas no se incluyen).
+- **Compartir la web**: al pegar el enlace en WhatsApp, Facebook o Telegram sale una foto con ejemplos y una frase que explica qué es (etiquetas Open Graph en `index.html`, foto en `img/compartir.jpg`). El botón de la portada abre el menú de compartir del móvil con el texto puesto.
 - **Buscador y listado completo** en *Modelos*, con filtro por categoría.
 - **Favoritos**: se guardan en el navegador.
 - **Herramientas**:

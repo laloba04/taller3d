@@ -88,6 +88,10 @@ def main():
             const z = await __T3D.Engine.zip({ parts: res.parts, title: m.name, base: 'abre-gen', readme: 'x {STL}' }); return { size: z.blob.size, joined: z.joined, parts: res.parts.map(p => p.name) }; }""")
         print('descarga abre-gen:', z)
         if not z['joined']: fails.append(('zip abre-gen', z))
+        # miniatura y texto al compartir: etiquetas puestas, foto con su medida y botón de la portada
+        mal = page.evaluate("""async () => { const mal = [], og = k => document.querySelector(`meta[property="og:${k}"]`)?.content || ''; for (const k of ['title', 'description', 'url', 'image']) if (!og(k)) mal.push('falta og:' + k); const r = await fetch('/' + og('image').split('/').slice(3).join('/')); const b = await r.blob(), i = await createImageBitmap(b); if (!r.ok || b.size > 300000 || i.width !== +og('image:width') || i.height !== +og('image:height')) mal.push(`foto ${r.status} ${b.size} ${i.width}x${i.height}`); let o; navigator.share = async x => { o = x; }; const mm = window.matchMedia; window.matchMedia = () => ({ matches: true }); document.querySelector('#btn-web').click(); window.matchMedia = mm; delete navigator.share; if (!o || !o.text || !o.url) mal.push('botón'); return mal; }""")
+        print('compartir la web:', mal or 'ok')
+        if mal: fails.append(('compartir la web', mal))
         # colocar los textos a mano: el dibujo del editor sale en todos los modelos que lo tienen
         mal = page.evaluate("""async () => { await Promise.all(K.FONTS.map(f => K.loadFont(f))); const mal = []; for (const m of Object.values(CAT.MODELS)) if (m.params.some(p => p.type === 'sitio')) { try { const o = CAT.sitio(m.id, __T3D.defaults(m), 300); if (!K.count(o.S)) mal.push(m.id + ' vacío'); if (o.els.some(e => !e.no && (!isFinite(e.x) || !isFinite(e.y)))) mal.push(m.id + ' texto sin sitio'); } catch (e) { mal.push(m.id + ': ' + e.message); } } return mal; }""")
         print('colocar a mano:', mal or 'ok')
