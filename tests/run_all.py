@@ -88,6 +88,12 @@ def main():
             const z = await __T3D.Engine.zip({ parts: res.parts, title: m.name, base: 'abre-gen', readme: 'x {STL}' }); return { size: z.blob.size, joined: z.joined, parts: res.parts.map(p => p.name) }; }""")
         print('descarga abre-gen:', z)
         if not z['joined']: fails.append(('zip abre-gen', z))
+        # detalle del sello: rayas de 0,5 mm con huecos de 0,5 mm tienen que salir separadas en la cara que toca la masa
+        r = page.evaluate("""async () => { const c = document.createElement('canvas'); c.width = c.height = 1000; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 1000); x.lineWidth = 20; x.strokeRect(10, 10, 980, 980); x.fillStyle = '#000'; for (let i = 0; i < 20; i++) x.fillRect(250 + i * 25, 250, 12.5, 500);
+            const m = CAT.MODELS['cortador'], r = await __T3D.Engine.gen(m, { ...__T3D.defaults(m), modo: 'imagen', img: await createImageBitmap(c), tam: 40, verG: false, tirador: 'no' }), q = r.parts.find(p => p.name === 'Sello').mesh, P = q.pos, I = q.idx; let top = -1e9, a = 0; for (let i = 2; i < P.length; i += 3) top = Math.max(top, P[i]);
+            for (let i = 0; i < I.length; i += 3) { const [A, B, C] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3]; if ([A, B, C].every(k => P[k + 2] > top - 0.02)) a += Math.abs((P[B] - P[A]) * (P[C + 1] - P[A + 1]) - (P[C] - P[A]) * (P[B + 1] - P[A + 1])) / 2; } return a; }""")
+        print('detalle del sello:', round(r), 'mm² de 200')
+        if not 150 < r < 260: fails.append(('detalle del sello', r))
         # miniatura y texto al compartir: etiquetas puestas, foto con su medida y botón de la portada
         mal = page.evaluate("""async () => { const mal = [], og = k => document.querySelector(`meta[property="og:${k}"]`)?.content || ''; for (const k of ['title', 'description', 'url', 'image']) if (!og(k)) mal.push('falta og:' + k); const r = await fetch('/' + og('image').split('/').slice(3).join('/')); const b = await r.blob(), i = await createImageBitmap(b); if (!r.ok || b.size > 300000 || i.width !== +og('image:width') || i.height !== +og('image:height')) mal.push(`foto ${r.status} ${b.size} ${i.width}x${i.height}`); let o; navigator.share = async x => { o = x; }; const mm = window.matchMedia; window.matchMedia = () => ({ matches: true }); document.querySelector('#btn-web').click(); window.matchMedia = mm; delete navigator.share; if (!o || !o.text || !o.url) mal.push('botón'); return mal; }""")
         print('compartir la web:', mal or 'ok')
